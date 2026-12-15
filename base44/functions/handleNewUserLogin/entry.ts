@@ -21,10 +21,10 @@ Deno.serve(async (req) => {
       console.error('Failed to set auth_provider on client:', e);
     }
 
-    // Check for pending staff invite by email
-    const pending = await base44.asServiceRole.entities.PendingStaffInvite.filter({
-      email: user.email
-    });
+    // Check for pending staff invite by email (case-insensitive — adresy bywają wpisane różną wielkością liter)
+    const allPending = await base44.asServiceRole.entities.PendingStaffInvite.list();
+    const userEmail = (user.email || '').trim().toLowerCase();
+    const pending = allPending.filter((item) => (item.email || '').trim().toLowerCase() === userEmail);
 
     if (pending.length > 0) {
       const invite = pending[0];

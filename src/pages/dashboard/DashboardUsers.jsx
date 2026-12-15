@@ -7,6 +7,7 @@ export default function DashboardUsers() {
   const { theme } = useTheme();
   const [users, setUsers] = useState([]);
   const [artists, setArtists] = useState([]);
+  const [pendingInvites, setPendingInvites] = useState([]);
   const [loading, setLoading] = useState(true);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('user');
@@ -27,44 +28,72 @@ export default function DashboardUsers() {
     color: t.text, padding: '10px 0', fontSize: '14px', width: '100%', outline: 'none', fontFamily: 'var(--font-body)',
   };
 
-  useEffect(() => {
-    Promise.all([
+  const loadData = async () => {
+    const [u, a, p] = await Promise.all([
       base44.entities.User.list(),
       base44.entities.Artist.list(),
-    ]).then(([u, a]) => {
-      setUsers(u);
-      setArtists(a);
-    }).finally(() => setLoading(false));
+      base44.entities.PendingStaffInvite.list(),
+    ]);
+    setUsers(u);
+    setArtists(a);
+    setPendingInvites(p);
+  };
+
+  useEffect(() => {
+    loadData().finally(() => setLoading(false));
   }, []);
 
+  // Adres wpisany w formularzu może należeć do osoby, która ma już konto w aplikacji.
+  const emailMatch = users.find(u => (u.email || '').trim().toLowerCase() === inviteEmail.trim().toLowerCase());
+
   const handleInvite = async () => {
-    if (!inviteEmail) return;
+    const email = inviteEmail.trim().toLowerCase();
+    if (!email) return;
     setInviting(true);
     setInviteError('');
     setInviteSuccess(null);
     try {
-      // Platform inviteUser only accepts 'user' or 'admin' — 'artist' is applied on first login via pending invite
-      const platformRole = inviteRole === 'artist' ? 'user' : inviteRole;
-      await base44.users.inviteUser(inviteEmail, platformRole);
-      // For artist role, store pending assignment to be applied automatically on first login
-      if (inviteRole === 'artist') {
-        const linkedArtist = artists.find(a => a.id === inviteArtistId);
-        await base44.entities.PendingStaffInvite.create({
-          email: inviteEmail,
-          role: 'artist',
-          artist_id: inviteArtistId || null,
-          artist_name: linkedArtist?.name || null,
+      const linkedArtist = artists.find(a => a.id === inviteArtistId);
+      const isArtist = inviteRole === 'artist';
+
+      if (emailMatch) {
+        // Konto już istnieje — rola i profil artysty są przypisywane od razu, bez zaproszenia.
+        await base44.entities.User.update(emailMatch.id, {
+          role: isArtist ? 'artist' : inviteRole,
+          artist_id: isArtist ? (inviteArtistId || null) : null,
+          ...(isArtist && linkedArtist ? { display_name: linkedArtist.name } : {}),
         });
+        // Zaproszenie dla tego adresu nie jest już potrzebne — inaczej nadpisałoby rolę przy logowaniu.
+        const staleInvites = pendingInvites.filter(p => (p.email || '').toLowerCase() === email);
+        await Promise.all(staleInvites.map(p => base44.entities.PendingStaffInvite.delete(p.id)));
+        await loadData();
+        setInviteSuccess({ email, role: inviteRole, mode: 'assigned' });
+      } else {
+        // Platform inviteUser only accepts 'user' or 'admin' — 'artist' is applied on first login via pending invite
+        await base44.users.inviteUser(email, isArtist ? 'user' : inviteRole);
+        if (isArtist) {
+          await base44.entities.PendingStaffInvite.create({
+            email,
+            role: 'artist',
+            artist_id: inviteArtistId || null,
+            artist_name: linkedArtist?.name || null,
+          });
+        }
+        await loadData();
+        setInviteSuccess({ email, role: inviteRole, mode: 'invited' });
       }
-      setInviteSuccess({ email: inviteEmail, role: inviteRole, artistId: inviteArtistId });
       setInviteEmail('');
       setInviteArtistId('');
       setInviteRole('user');
-      base44.entities.User.list().then(setUsers);
     } catch (err) {
-      setInviteError(err?.message || 'Wystąpił błąd podczas wysyłania zaproszenia.');
+      setInviteError(err?.message || 'Wystąpił błąd podczas zapraszania użytkownika.');
     }
     setInviting(false);
+  };
+
+  const cancelInvite = async (id) => {
+    await base44.entities.PendingStaffInvite.delete(id);
+    setPendingInvites(prev => prev.filter(p => p.id !== id));
   };
 
   const copyInviteLink = async (email) => {
@@ -100,6 +129,8 @@ export default function DashboardUsers() {
 
   const ROLE_COLORS = { admin: 'var(--brand)', artist: '#f59e0b', user: '#9ca3af' };
   const ROLE_LABELS = { admin: 'ADMIN', artist: 'ARTYSTA', user: 'UŻYTKOWNIK' };
+  // Profile artystów, które mają już przypisane konto — resztę oznaczamy w liście wyboru.
+  const linkedArtistIds = new Set(users.map(u => u.artist_id).filter(Boolean));
 
   return (
     <div>
@@ -120,6 +151,11 @@ export default function DashboardUsers() {
               placeholder="artysta@email.pl"
               style={inputStyle}
             />
+            {emailMatch && (
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: '#16a34a', letterSpacing: '0.08em', marginTop: '6px' }}>
+                ✓ KONTO ISTNIEJE — ROLA ZOSTANIE PRZYPISANA OD RAZU
+              </p>
+            )}
           </div>
           <div>
             <label style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.12em', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>ROLA</label>
@@ -142,7 +178,11 @@ export default function DashboardUsers() {
                 style={{ ...inputStyle, colorScheme: theme === 'dark' ? 'dark' : 'light' }}
               >
                 <option value="">— wybierz artystę —</option>
-                {artists.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {artists.map(a => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}{linkedArtistIds.has(a.id) ? '' : ' (brak konta)'}
+                  </option>
+                ))}
               </select>
             </div>
           )}
@@ -154,11 +194,15 @@ export default function DashboardUsers() {
         {inviteSuccess && (
           <div className="mb-4 px-3 py-2 flex items-center justify-between" style={{ border: '0.5px solid #16a34a', background: 'rgba(22,163,74,0.06)', borderRadius: 'var(--radius)' }}>
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: '#16a34a', letterSpacing: '0.08em' }}>
-              ✓ Zaproszenie wysłane na {inviteSuccess.email} — rola: {ROLE_LABELS[inviteSuccess.role]}
+              {inviteSuccess.mode === 'assigned'
+                ? `✓ ${inviteSuccess.email} — rola ${ROLE_LABELS[inviteSuccess.role]} przypisana do konta`
+                : `✓ Zaproszenie wysłane na ${inviteSuccess.email} — rola: ${ROLE_LABELS[inviteSuccess.role]}`}
             </p>
-            <button onClick={() => copyInviteLink(inviteSuccess.email)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#16a34a', display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.1em' }}>
-              {copiedId === inviteSuccess.email ? <><Check size={10} /> SKOPIOWANO</> : <><Copy size={10} /> KOPIUJ LINK</>}
-            </button>
+            {inviteSuccess.mode !== 'assigned' && (
+              <button onClick={() => copyInviteLink(inviteSuccess.email)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#16a34a', display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.1em' }}>
+                {copiedId === inviteSuccess.email ? <><Check size={10} /> SKOPIOWANO</> : <><Copy size={10} /> KOPIUJ LINK</>}
+              </button>
+            )}
           </div>
         )}
 
@@ -169,12 +213,14 @@ export default function DashboardUsers() {
             className="btn-oxblood"
             style={{ fontSize: '10px', opacity: !inviteEmail || inviting ? 0.5 : 1, display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <Mail size={12} /> {inviting ? 'WYSYŁAM...' : 'WYŚLIJ ZAPROSZENIE'}
+            <Mail size={12} /> {inviting ? 'PRZYPISUJĘ...' : emailMatch ? 'PRZYPISZ DO KONTA' : 'WYŚLIJ ZAPROSZENIE'}
           </button>
         </div>
 
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.08em', marginTop: '12px' }}>
-          Użytkownik otrzyma e-mail z linkiem do rejestracji. Rola i profil artysty zostaną ustawione automatycznie po pierwszym logowaniu.
+          {emailMatch
+            ? 'Ten adres ma już konto w aplikacji — rola i profil artysty zostaną zmienione natychmiast.'
+            : 'Nowa osoba otrzyma e-mail z linkiem do rejestracji. Rola i profil artysty zostaną ustawione automatycznie po pierwszym logowaniu.'}
         </p>
       </div>
 
@@ -198,7 +244,7 @@ export default function DashboardUsers() {
                   <div className="min-w-0 flex-1">
                     <p style={{ color: t.text, fontSize: '14px', fontWeight: 500 }}>{u.display_name || u.full_name || u.email}</p>
                     <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.06em', marginTop: '2px' }}>
-                      {u.email}{linkedArtist ? ` · ${linkedArtist.name}` : ''}
+                      {u.email}{linkedArtist ? ` · ${linkedArtist.name}` : u.role === 'artist' ? ' · brak profilu artysty' : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0">
@@ -218,6 +264,35 @@ export default function DashboardUsers() {
           </div>
         )}
       </div>
+
+      {/* Pending invites */}
+      {pendingInvites.length > 0 && (
+        <div className="mt-8">
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '12px' }}>
+            OCZEKUJĄCE ZAPROSZENIA ({pendingInvites.length})
+          </p>
+          <div style={{ border: `0.5px solid ${t.cardBorder}`, background: t.cardBg, borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+            {pendingInvites.map((p, i) => (
+              <div key={p.id} className="flex items-center justify-between p-4 gap-4"
+                style={{ borderBottom: i < pendingInvites.length - 1 ? `0.5px solid ${t.rowBorder}` : 'none' }}>
+                <div className="min-w-0 flex-1">
+                  <p style={{ color: t.text, fontSize: '14px', fontWeight: 500 }}>{p.email}</p>
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.06em', marginTop: '2px' }}>
+                    {ROLE_LABELS[p.role] || p.role}{p.artist_name ? ` · ${p.artist_name}` : ''} · czeka na pierwsze logowanie
+                  </p>
+                </div>
+                <button
+                  onClick={() => cancelInvite(p.id)}
+                  title="Anuluj zaproszenie"
+                  style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '4px 10px', border: `0.5px solid ${t.cardBorder}`, color: t.muted, background: 'transparent', cursor: 'pointer' }}
+                >
+                  ANULUJ
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Edit user modal */}
       {editingUser && (
