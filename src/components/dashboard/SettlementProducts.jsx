@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Plus, Search, Trash2, Tag, X, ScanLine } from 'lucide-react';
-import { money, unitPrice, multipacksOf, packPrice, packUnits } from '@/lib/shop';
+import { money, unitPrice, multipacksOf, packPrice, packUnits, priceRange } from '@/lib/shop';
 import { r2, afterDiscount, discountOf } from '@/lib/settlement';
 import { normalizeSku } from '@/lib/sku';
 import BarcodeScanner from '@/components/shop/BarcodeScanner';
@@ -65,6 +65,7 @@ export default function SettlementProducts({ value = [], onChange, t }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [sort, setSort] = useState('name');
   const [discountFor, setDiscountFor] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState('');
@@ -164,13 +165,18 @@ export default function SettlementProducts({ value = [], onChange, t }) {
   };
 
   const q = query.trim().toLowerCase();
+  const sorters = {
+    name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pl'),
+    price: (a, b) => priceRange(a).min - priceRange(b).min,
+  };
+  // Cała lista produktów (bez wpisywania szukania) — filtr kategorii i sortowanie.
   const matches = sellable
     .filter((p) => !category || (p.category_name || '') === category)
     .filter((p) => !q
       || p.name.toLowerCase().includes(q)
       || String(p.sku || '').includes(q)
       || (p.variants || []).some((v) => String(v.sku || '').includes(q)))
-    .slice(0, 8);
+    .sort(sorters[sort] || sorters.name);
 
   const total = value.reduce((s, item) => s + r2(item.price) * num(item.qty), 0);
   const baseTotal = value.reduce((s, item) => s + r2(item.unit_price) * num(item.qty), 0);
@@ -213,6 +219,12 @@ export default function SettlementProducts({ value = [], onChange, t }) {
               ))}
             </div>
           )}
+          <div className="flex items-center gap-2 mb-3 flex-wrap">
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Sortuj</span>
+            <button onClick={() => setSort('name')} style={chip(sort === 'name', t)}>A–Z</button>
+            <button onClick={() => setSort('price')} style={chip(sort === 'price', t)}>Cena</button>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, marginLeft: 'auto' }}>{matches.length} poz.</span>
+          </div>
           <div className="flex items-center gap-2 mb-3" style={{ border: `0.5px solid ${t.border}`, padding: '7px 11px', borderRadius: 'var(--radius)' }}>
             <Search size={12} color={t.muted} />
             <input
@@ -224,7 +236,7 @@ export default function SettlementProducts({ value = [], onChange, t }) {
             />
           </div>
           {matches.length > 0 ? (
-            <div style={{ border: `0.5px solid ${t.border}`, marginBottom: '12px', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+            <div style={{ border: `0.5px solid ${t.border}`, marginBottom: '12px', borderRadius: 'var(--radius)', maxHeight: '300px', overflowY: 'auto', overflowX: 'hidden' }}>
               {matches.map((p) => (
                 <button
                   key={p.id}
@@ -239,7 +251,7 @@ export default function SettlementProducts({ value = [], onChange, t }) {
                       <span style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', marginLeft: '6px', letterSpacing: '0.08em', textTransform: 'uppercase' }}>ukryty</span>
                     )}
                   </span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: t.muted }}>{money(p.price)} · stan {p.unlimited_stock ? '∞' : (p.stock ?? 0)}</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: t.muted, whiteSpace: 'nowrap', marginLeft: '8px' }}>{money(priceRange(p).min)} · stan {p.unlimited_stock ? '∞' : ((p.variants || []).length ? (p.variants || []).reduce((s, v) => s + (Number(v.stock) || 0), 0) : (p.stock ?? 0))}</span>
                 </button>
               ))}
             </div>
@@ -284,16 +296,18 @@ export default function SettlementProducts({ value = [], onChange, t }) {
                   </button>
                 </div>
                 {variants.length > 0 && (
-                  <select
-                    value={item.variant_key}
-                    onChange={(e) => setVariant(i, product, e.target.value)}
-                    style={{ ...input, color: t.muted, borderBottomColor: t.border, width: '100%', marginTop: '4px', fontSize: '11px' }}
-                  >
-                    <option value="">— bez wariantu —</option>
+                  <div className="flex flex-wrap gap-1.5 mt-2">
                     {variants.map((v) => (
-                      <option key={v.key} value={v.key}>{(v.options || []).map((o) => o.value).join(' / ')} · {money(v.price)}</option>
+                      <button
+                        key={v.key}
+                        onClick={() => setVariant(i, product, v.key)}
+                        title="Wybierz wariant"
+                        style={{ ...chip(item.variant_key === v.key, t), padding: '4px 8px', fontSize: '9px' }}
+                      >
+                        {(v.options || []).map((o) => o.value).join(' / ')} · {money(v.price)}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 )}
                 {showDiscount && <DiscountPanel item={item} onChange={(patch) => applyDiscount(i, patch)} t={t} />}
               </div>
