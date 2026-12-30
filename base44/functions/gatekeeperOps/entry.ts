@@ -15,6 +15,7 @@ import { extractHealthTemplate, buildHealthTemplatePlan, planHash } from '../../
 
 const READ_ONLY = { read: true };
 const NO_DELETE = { read: true, create: true, update: true };
+const MAX_BULK = 500;
 
 const ENTITIES = {
   Booking: {
@@ -647,6 +648,106 @@ export default async function (req: Request): Promise<Response> {
       }
     }
 
+    // ── MASOWA AKTUALIZACJA PRODUKTÓW SKLEPU ───────────────────────
+    // action='bulk_update', entity='ShopProduct':
+    //   items: [{id, changes}] (maks. 500) albo filters + changes (wszystkie dopasowane).
+    // Jedna propozycja i JEDNO potwierdzenie dla całej listy; wynik per produkt.
+    if (action === 'bulk_update') {
+      const bcfg = ENTITIES.ShopProduct;
+      const shared = body.changes && typeof body.changes === 'object' && !Array.isArray(body.changes) ? body.changes : null;
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+      if (!shared && rawItems.length === 0) {
+        return Response.json({ error: 'Podaj items: [{id, changes}] albo filters + changes (te same zmiany dla wszystkich dopasowanych produktów).' }, { status: 400 });
+      }
+      if (rawItems.length > MAX_BULK) {
+        return Response.json({ error: `Maksymalnie ${MAX_BULK} produktów w jednym wywołaniu — dla większych zestawów użyj filters + changes.` }, { status: 400 });
+      }
+
+      let targets: { id: string; changes: any }[] = [];
+      if (rawItems.length > 0) {
+        for (const it of rawItems) {
+          const id = String(it?.id || '');
+          if (!id) return Response.json({ error: 'Każda pozycja items musi mieć id produktu.' }, { status: 400 });
+          const own = it?.changes && typeof it.changes === 'object' ? it.changes : {};
+          const changes = { ...(shared || {}), ...own };
+          if (Object.keys(changes).length === 0) return Response.json({ error: `Pozycja ${id} nie ma żadnych zmian.` }, { status: 400 });
+          targets.push({ id, changes });
+        }
+      } else {
+        const filters = body.filters && typeof body.filters === 'object' ? body.filters : {};
+        const badFilters = Object.keys(filters).filter(k => !bcfg.filter.includes(k));
+        if (badFilters.length > 0) {
+          return Response.json({ error: `Niedozwolone pola filtra: ${badFilters.join(', ')}. Dozwolone: ${bcfg.filter.join(', ')}` }, { status: 400 });
+        }
+        const matched = await fetchAllPages(base44.entities.ShopProduct, filters, MAX_BULK + 1);
+        if (matched.length === 0) {
+          return Response.json({ status: 'nothing_found', action, entity: 'ShopProduct', message: 'Żaden produkt nie pasuje do podanych filtrów — nic nie zmieniono.' });
+        }
+        if (matched.length > MAX_BULK) {
+          return Response.json({ error: `Filtry pasują do ${matched.length} produktów — jedno wywołanie obsługuje maksymalnie ${MAX_BULK}. Zawęź filtry.` }, { status: 400 });
+        }
+        targets = matched.map(p => ({ id: p.id, changes: { ...(shared || {}) } }));
+      }
+
+      const badFields = [...new Set(targets.flatMap(t => Object.keys(t.changes).filter(k => !bcfg.fields.includes(k))))];
+      if (badFields.length > 0) {
+        return Response.json({ error: `Niedozwolone pola dla edycji ShopProduct: ${badFields.join(', ')}` }, { status: 400 });
+      }
+      targets.sort((a, b) => a.id.localeCompare(b.id));
+
+      const records: any[] = [];
+      for (const t of targets) {
+        const rec = await base44.entities.ShopProduct.get(t.id).catch(() => null);
+        if (!rec) return Response.json({ error: `Produkt ${t.id} nie istnieje — nic nie zmieniono.` }, { status: 404 });
+        records.push(rec);
+      }
+
+      const dat = { updates: targets };
+
+      // ── ETAP 1: propozycja (bez confirm_token) ────────────────────
+      if (!body.confirm_token) {
+        const changesView = targets.map((t, idx) => ({
+          id: t.id,
+          nazwa: records[idx].name,
+          zmiany: Object.fromEntries(Object.keys(t.changes).map(k => [k, { przed: records[idx][k] ?? null, po: t.changes[k] }])),
+        }));
+        const confirm_token = await signToken(user.id, 'bulk_update', 'ShopProduct', dat, 'gatekeeper-confirm');
+        return Response.json({
+          status: 'awaiting_confirmation',
+          action,
+          entity: 'ShopProduct',
+          count: targets.length,
+          proposed: changesView,
+          sensitive: Object.keys(targets[0]?.changes || {}).some(f => bcfg.sensitive.includes(f)),
+          side_effects: [
+            'Zmiany cen, zniżek i stanów są od razu widoczne w sklepie i w koszykach klientów.',
+            'Cała lista jest zapisywana po JEDNYM potwierdzeniu — bez partii i bez pytania o kontynuację.',
+          ],
+          confirm_token,
+          expires_in_seconds: TOKEN_TTL_MS / 1000,
+          hint: 'Przedstaw administratorowi liczbę produktów i pełną listę zmian, a po potwierdzeniu wywołaj ponownie z identycznymi items/filters + changes oraz confirm_token.',
+        });
+      }
+
+      // ── ETAP 2: zapis całej listy ─────────────────────────────────
+      const bulkOk = await verifyToken(body.confirm_token, user.id, 'bulk_update', 'ShopProduct', dat, 'gatekeeper-confirm');
+      if (!bulkOk) {
+        return Response.json({ error: 'Token potwierdzenia nieprawidłowy lub wygasł (max 15 min). Wygeneruj nową propozycję bez confirm_token, uzyskaj potwierdzenie administratora i wykonaj ponownie.' }, { status: 400 });
+      }
+
+      const updated: any[] = [];
+      const failures: any[] = [];
+      for (let i = 0; i < targets.length; i++) {
+        try {
+          const rec = await base44.entities.ShopProduct.update(targets[i].id, pick(targets[i].changes, bcfg.fields));
+          updated.push({ id: rec?.id || targets[i].id, nazwa: rec?.name || records[i].name, pola: Object.keys(targets[i].changes) });
+        } catch (e: any) {
+          failures.push({ id: targets[i].id, nazwa: records[i].name, blad: e.message });
+        }
+      }
+      return Response.json({ status: 'executed', action, entity: 'ShopProduct', updated_count: updated.length, failed_count: failures.length, updated, failures });
+    }
+
     const entityName = String(body.entity || '');
     const cfg = Object.prototype.hasOwnProperty.call(ENTITIES, entityName) ? ENTITIES[entityName] : null;
     if (!cfg) {
@@ -898,6 +999,21 @@ export default async function (req: Request): Promise<Response> {
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
+}
+
+// Pobiera WSZYSTKIE dopasowania (kolejne strony), żeby masowa zmiana nie pominęła
+// wyników poza pierwszą stroną. max = górny limit bezpieczeństwa.
+async function fetchAllPages(entity: any, query: any, max: number) {
+  const out: any[] = [];
+  let cursor: string | null = null;
+  for (let guard = 0; guard < 60 && out.length < max; guard++) {
+    const page: any = await entity.filter(query, { limit: 50, ...(cursor ? { cursor } : {}) });
+    if (Array.isArray(page)) { out.push(...page); break; }
+    out.push(...(page.items || []));
+    if (!page.has_more || !page.next_cursor) break;
+    cursor = page.next_cursor;
+  }
+  return out.slice(0, max);
 }
 
 const EXT_BY_TYPE: Record<string, string> = {
