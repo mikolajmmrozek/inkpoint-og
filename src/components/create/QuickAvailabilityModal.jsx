@@ -13,6 +13,9 @@ const REPEATS = [
   { value: 'monthly', label: 'Co miesiąc' },
 ];
 
+// Wpis dla całego studia — obowiązuje wszystkich artystów (np. święta państwowe).
+const ALL_ARTISTS = 'all';
+
 export default function QuickAvailabilityModal({ prefill, role, onClose, onSaved, t }) {
   const isLight = t.bg === '#FFFFFF';
   const [artists, setArtists] = useState([]);
@@ -69,10 +72,14 @@ export default function QuickAvailabilityModal({ prefill, role, onClose, onSaved
       const timeProps = allDay
         ? { start_time: undefined, end_time: undefined }
         : { start_time: startTime || undefined, end_time: endTime || undefined };
+      // „Wszyscy” zapisujemy jako wpis studia — widzą go i respektują wszyscy artyści.
+      const ownerProps = artistId === ALL_ARTISTS
+        ? { artist_id: 'studio', scope: 'studio' }
+        : { artist_id: artistId };
       if (dateMode === 'range') {
         // jeden rekord na cały zakres (end_date = ostatni dzień)
         await base44.entities.ArtistAvailability.create({
-          artist_id: artistId,
+          ...ownerProps,
           type: 'exception',
           date: dateFrom,
           end_date: dateTo > dateFrom ? dateTo : undefined,
@@ -83,7 +90,7 @@ export default function QuickAvailabilityModal({ prefill, role, onClose, onSaved
         });
       } else {
         await base44.entities.ArtistAvailability.create({
-          artist_id: artistId,
+          ...ownerProps,
           type: 'exception',
           date,
           is_available: mode === 'avail',
@@ -128,8 +135,14 @@ export default function QuickAvailabilityModal({ prefill, role, onClose, onSaved
               style={{ ...inputStyle, colorScheme: isLight ? 'light' : 'dark', cursor: lockedArtist ? 'not-allowed' : 'pointer' }}
             >
               <option value="">Wybierz artystę</option>
+              {!lockedArtist && <option value={ALL_ARTISTS}>Wszyscy artyści (całe studio)</option>}
               {artists.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
+            {artistId === ALL_ARTISTS && (
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.06em', lineHeight: 1.7, marginTop: '6px' }}>
+                Wpis obowiązuje wszystkich artystów — np. święta państwowe. Artyści widzą go w grafiku bez możliwości edycji.
+              </p>
+            )}
           </div>
 
           <div>
