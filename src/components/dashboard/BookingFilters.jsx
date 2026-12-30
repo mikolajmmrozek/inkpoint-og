@@ -53,13 +53,10 @@ export default function BookingFilters({ artists, artistFilters, toggleArtist, s
       </button>
       {open && (
         <div
+          className="absolute z-50 left-0 max-sm:left-auto max-sm:right-0"
           style={{
-            position: 'absolute',
             top: 'calc(100% + 8px)',
-            left: 0,
-            zIndex: 50,
-            minWidth: '300px',
-            maxWidth: '90vw',
+            width: 'min(300px, calc(100vw - 32px))',
             background: t.bg,
             border: `0.5px solid ${t.border}`,
             boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
