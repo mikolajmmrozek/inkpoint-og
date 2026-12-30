@@ -10,7 +10,7 @@ export default function DashboardUsers() {
   const [pendingInvites, setPendingInvites] = useState([]);
   const [loading, setLoading] = useState(true);
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState('user');
+  const [inviteRole, setInviteRole] = useState('artist');
   const [inviteArtistId, setInviteArtistId] = useState('');
   const [inviting, setInviting] = useState(false);
   const [inviteSuccess, setInviteSuccess] = useState(null);
@@ -18,6 +18,7 @@ export default function DashboardUsers() {
   const [copiedId, setCopiedId] = useState(null);
   const [editingUser, setEditingUser] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const t = theme === 'light'
     ? { title: '#111111', muted: 'rgba(0,0,0,0.4)', cardBg: '#FFFFFF', cardBorder: '#E5E5E5', text: '#111111', rowBorder: '#E5E5E5', rowHover: 'rgba(0,0,0,0.03)', inputBorder: '#CCCCCC' }
@@ -29,18 +30,20 @@ export default function DashboardUsers() {
   };
 
   const loadData = async () => {
-    const [u, a, p] = await Promise.all([
-      base44.entities.User.list(),
+    const [staff, a, p] = await Promise.all([
+      base44.functions.invoke('manageStaff', { action: 'list' }),
       base44.entities.Artist.list(),
       base44.entities.PendingStaffInvite.list(),
     ]);
-    setUsers(u);
+    setUsers(staff.data?.users || []);
     setArtists(a);
     setPendingInvites(p);
   };
 
   useEffect(() => {
-    loadData().finally(() => setLoading(false));
+    loadData()
+      .catch(err => setLoadError(err?.response?.data?.error || err?.message || 'Nie udało się wczytać listy użytkowników.'))
+      .finally(() => setLoading(false));
   }, []);
 
   // Adres wpisany w formularzu może należeć do osoby, która ma już konto w aplikacji.
@@ -58,10 +61,14 @@ export default function DashboardUsers() {
 
       if (emailMatch) {
         // Konto już istnieje — rola i profil artysty są przypisywane od razu, bez zaproszenia.
-        await base44.entities.User.update(emailMatch.id, {
-          role: isArtist ? 'artist' : inviteRole,
-          artist_id: isArtist ? (inviteArtistId || null) : null,
-          ...(isArtist && linkedArtist ? { display_name: linkedArtist.name } : {}),
+        await base44.functions.invoke('manageStaff', {
+          action: 'update',
+          id: emailMatch.id,
+          changes: {
+            role: isArtist ? 'artist' : inviteRole,
+            artist_id: isArtist ? (inviteArtistId || null) : null,
+            ...(isArtist && linkedArtist ? { display_name: linkedArtist.name } : {}),
+          },
         });
         // Zaproszenie dla tego adresu nie jest już potrzebne — inaczej nadpisałoby rolę przy logowaniu.
         const staleInvites = pendingInvites.filter(p => (p.email || '').toLowerCase() === email);
@@ -84,7 +91,7 @@ export default function DashboardUsers() {
       }
       setInviteEmail('');
       setInviteArtistId('');
-      setInviteRole('user');
+      setInviteRole('artist');
     } catch (err) {
       setInviteError(err?.message || 'Wystąpił błąd podczas zapraszania użytkownika.');
     }
@@ -107,13 +114,20 @@ export default function DashboardUsers() {
   const handleUpdateUser = async () => {
     if (!editingUser?.id) return;
     setSaving(true);
-    await base44.auth.updateMe ? null : null; // can't update other users' built-in fields
-    // We can update custom fields via entity
-    await base44.entities.User.update(editingUser.id, {
-      display_name: editingUser.full_name || null,
-      role: editingUser.role,
-      artist_id: editingUser.artist_id || null,
-    });
+    const res = await base44.functions.invoke('manageStaff', {
+      action: 'update',
+      id: editingUser.id,
+      changes: {
+        display_name: editingUser.full_name || null,
+        role: editingUser.role,
+        artist_id: editingUser.artist_id || null,
+      },
+    }).catch(err => ({ data: { error: err?.response?.data?.error || err?.message } }));
+    if (res.data?.error) {
+      alert(res.data.error);
+      setSaving(false);
+      return;
+    }
     // If artist is linked and name was changed, update Artist entity
     if (editingUser.artist_id && editingUser.artist_name) {
       const linkedArtist = artists.find(a => a.id === editingUser.artist_id);
@@ -164,7 +178,6 @@ export default function DashboardUsers() {
               onChange={e => { setInviteRole(e.target.value); if (e.target.value !== 'artist') setInviteArtistId(''); }}
               style={{ ...inputStyle, colorScheme: theme === 'dark' ? 'dark' : 'light' }}
             >
-              <option value="user">Użytkownik</option>
               <option value="artist">Artysta</option>
               <option value="admin">Administrator</option>
             </select>
@@ -226,6 +239,9 @@ export default function DashboardUsers() {
 
       {/* Users list */}
       <div>
+        {loadError && (
+          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--brand)', letterSpacing: '0.08em', marginBottom: '12px' }}>⚠ {loadError}</p>
+        )}
         <p style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '12px' }}>
           ZAREJESTROWANI UŻYTKOWNICY ({users.length})
         </p>
@@ -324,7 +340,6 @@ export default function DashboardUsers() {
                   onChange={e => setEditingUser(u => ({ ...u, role: e.target.value, artist_id: e.target.value !== 'artist' ? '' : u.artist_id }))}
                   style={{ ...inputStyle, colorScheme: theme === 'dark' ? 'dark' : 'light' }}
                 >
-                  <option value="user">Użytkownik</option>
                   <option value="artist">Artysta</option>
                   <option value="admin">Administrator</option>
                 </select>

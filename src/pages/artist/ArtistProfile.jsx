@@ -5,6 +5,7 @@ import { compressImage } from '@/utils/compressImage';
 import { Upload, Instagram } from 'lucide-react';
 import ArtistScheduleEditor from '@/components/dashboard/ArtistScheduleEditor';
 import PinnedTilesSettings from '@/components/dashboard/PinnedTilesSettings';
+import ArtistWhatsAppCard from '@/components/artist/ArtistWhatsAppCard';
 import { useAuth } from '@/lib/AuthContext';
 
 export default function ArtistProfile() {
@@ -172,6 +173,9 @@ export default function ArtistProfile() {
             </div>
           )}
         </div>
+
+        {/* WhatsApp */}
+        <ArtistWhatsAppCard t={t} />
       </div>
     </div>
   );
