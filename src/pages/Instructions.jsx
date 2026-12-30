@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 
+// Instrukcje i zalecenia (m.in. aftercare) — stałe dokumenty w kodzie,
+// identyfikowane typem. Można je edytować lub wyłączyć, ale nie usunąć.
 export default function Instructions() {
   const [doc, setDoc] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -15,8 +17,10 @@ export default function Instructions() {
     });
   }, [type]);
 
+  const disabled = doc?.is_enabled === false;
+
   return (
-    <div style={{ minHeight: '100vh', background: 'hsl(var(--background))', color: 'hsl(var(--foreground))', padding: '60px 24px' }}>
+    <div data-radius-scope style={{ minHeight: '100vh', background: 'hsl(var(--background))', color: 'hsl(var(--foreground))', padding: '60px 24px' }}>
       <div style={{ maxWidth: '800px', margin: '0 auto' }}>
         {loading ? (
           <div style={{ textAlign: 'center', color: 'rgb(var(--foreground-rgb) / 0.4)', fontFamily: 'var(--font-mono)', fontSize: '12px', letterSpacing: '0.1em' }}>
@@ -25,6 +29,15 @@ export default function Instructions() {
         ) : !doc ? (
           <div style={{ textAlign: 'center', color: 'rgb(var(--foreground-rgb) / 0.4)', fontFamily: 'var(--font-mono)', fontSize: '12px', letterSpacing: '0.1em' }}>
             Brak dokumentu.
+          </div>
+        ) : disabled ? (
+          <div style={{ textAlign: 'center', padding: '32px 24px', border: '0.5px solid hsl(var(--border))' }}>
+            <p style={{ fontFamily: 'var(--font-display)', fontSize: '1.8rem', letterSpacing: '0.04em', marginBottom: '10px' }}>
+              Dokument chwilowo niedostępny
+            </p>
+            <p style={{ color: 'rgb(var(--foreground-rgb) / 0.6)', fontFamily: 'var(--font-mono)', fontSize: '11px', lineHeight: 1.7, letterSpacing: '0.04em' }}>
+              Te zalecenia są w tej chwili wyłączone. Wróć do nas wkrótce lub napisz do studia.
+            </p>
           </div>
         ) : (
           <>

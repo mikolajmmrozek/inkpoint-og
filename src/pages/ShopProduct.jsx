@@ -101,6 +101,20 @@ export default function ShopProduct() {
     );
   }
 
+  if (product.is_active === false) {
+    return (
+      <PageLayout>
+        <div className="pt-40 pb-24 px-6 text-center">
+          <p className="text-micro" style={{ fontSize: '10px', color: 'hsl(var(--muted-foreground))', letterSpacing: '0.14em', marginBottom: '16px' }}>PRODUKT NIEDOSTĘPNY</p>
+          <p style={{ fontSize: '13px', color: 'hsl(var(--muted-foreground))', lineHeight: 1.7, marginBottom: '24px' }}>
+            Ten produkt jest chwilowo wyłączony ze sprzedaży.
+          </p>
+          <Link to="/sklep" className="btn-ghost-parchment">WRÓĆ DO SKLEPU</Link>
+        </div>
+      </PageLayout>
+    );
+  }
+
   const isSlider = pricingModeOf(product) === 'slider';
   const slider = priceSliderOf(product);
   const variants = variantsOf(product).filter(v => v.is_active !== false);

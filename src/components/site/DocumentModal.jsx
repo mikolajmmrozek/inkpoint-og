@@ -75,6 +75,15 @@ export default function DocumentModal({
               <div className="w-6 h-px animate-pulse" style={{ background: 'var(--brand)' }} />
               <p style={{ ...mono, fontSize: '9px', letterSpacing: '0.1em', color: 'hsl(var(--muted-foreground))' }}>ŁADOWANIE...</p>
             </div>
+          ) : doc?.is_enabled === false ? (
+            <div style={{ padding: '8px 0' }}>
+              <p style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', letterSpacing: '0.04em', color: 'hsl(var(--foreground))', marginBottom: '8px' }}>
+                Dokument chwilowo niedostępny
+              </p>
+              <p style={{ fontSize: '13px', lineHeight: 1.7, color: 'hsl(var(--muted-foreground))' }}>
+                Ten dokument jest w tej chwili wyłączony przez studio. Wróć do nas wkrótce lub napisz do nas — chętnie odpowiemy.
+              </p>
+            </div>
           ) : !shown?.content ? (
             <p style={{ fontSize: '14px', color: 'hsl(var(--muted-foreground))' }}>Dokument jest jeszcze niedostępny.</p>
           ) : (

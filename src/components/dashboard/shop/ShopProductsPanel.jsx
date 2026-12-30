@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useTheme } from '@/pages/dashboard/Dashboard';
 import { Link } from 'react-router-dom';
-import { Plus, Pencil, Trash2, Package, Power, ChevronDown, ChevronRight, ArrowUpRight, BarChart2 } from 'lucide-react';
-import { money, availability, shippingSummary } from '@/lib/shop';
+import { Plus, Pencil, Trash2, Package, Power, ChevronDown, ChevronRight, ArrowUpRight, BarChart2, Lock } from 'lucide-react';
+import { money, availability, shippingSummary, isVoucherProduct } from '@/lib/shop';
 import { shopTheme, mono, display } from './shopTheme';
 import ShopProductEditor from './ShopProductEditor';
 import ShopProductsFilters from './ShopProductsFilters';
@@ -47,6 +47,8 @@ export default function ShopProductsPanel() {
   };
 
   const remove = async (id) => {
+    // Produkt typu voucher jest kluczowy — można go tylko ukryć.
+    if (isVoucherProduct(products.find(p => p.id === id))) { setDeleteFor(null); return; }
     await base44.entities.ShopProduct.delete(id);
     setDeleteFor(null);
     load();
@@ -92,7 +94,9 @@ export default function ShopProductsPanel() {
     if (selected.length === 0) return;
     setBulkBusy(true);
     try {
-      await base44.entities.ShopProduct.deleteMany({ id: { $in: selected } });
+      // Produkty voucherowe są kluczowe — pomijamy je przy usuwaniu masowym.
+      const ids = selected.filter(id => !isVoucherProduct(products.find(p => p.id === id)));
+      if (ids.length > 0) await base44.entities.ShopProduct.deleteMany({ id: { $in: ids } });
       setSelected([]);
       setBulkDelete(false);
       load();
@@ -217,7 +221,11 @@ export default function ShopProductsPanel() {
                   </Link>
                   <button onClick={() => toggleActive(p)} title="Włącz/wyłącz" style={{ background: 'none', border: 'none', cursor: 'pointer', color: p.is_active === false ? t.muted : '#16a34a', padding: '4px' }}><Power size={13} /></button>
                   <button onClick={() => setEditing(p)} title="Edytuj" style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.muted, padding: '4px' }}><Pencil size={13} /></button>
-                  <button onClick={() => setDeleteFor(p)} title="Usuń" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--brand)', padding: '4px' }}><Trash2 size={13} /></button>
+                  {isVoucherProduct(p) ? (
+                    <span title="Produkt kluczowy — można go tylko ukryć, nie usunąć" style={{ color: t.muted, padding: '4px', display: 'inline-flex' }}><Lock size={13} /></span>
+                  ) : (
+                    <button onClick={() => setDeleteFor(p)} title="Usuń" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--brand)', padding: '4px' }}><Trash2 size={13} /></button>
+                  )}
                 </div>
               </div>
               {hasDetails && open && (

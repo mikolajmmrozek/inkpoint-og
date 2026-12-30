@@ -49,6 +49,17 @@ export const variantsOf = (product) => (Array.isArray(product?.variants) ? produ
 // Sposób ceny: 'fixed' = stała cena i warianty, 'slider' = klient wybiera kwotę
 export const pricingModeOf = (product) => (product?.pricing_mode === 'slider' || product?.is_voucher ? 'slider' : 'fixed');
 
+// Produkt typu voucher jest kluczowy dla sklepu: można go edytować i ukryć,
+// ale nie usuwać (panel, akcje masowe i Gatekeeper).
+export const isVoucherProduct = (product) => Boolean(product && (product.is_voucher || product.pricing_mode === 'slider'));
+
+// Voucher sklepu do podlinkowania z panelu klienta: pierwszy aktywny,
+// a gdy wszystkie ukryte — pierwszy z listy (strona pokaże niedostępność).
+export const voucherProductOf = (products = []) => {
+  const list = (products || []).filter(isVoucherProduct);
+  return list.find(p => p.is_active !== false) || list[0] || null;
+};
+
 export const priceSliderOf = (product) => {
   const min = Number(product?.slider_min);
   const max = Number(product?.slider_max);

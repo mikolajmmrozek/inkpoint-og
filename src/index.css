@@ -334,6 +334,26 @@ input[type="number"] {
     filter: brightness(1.2);
 }
 
+/* ── Spójne zaokrąglenia: panel klienta + cały obszar publiczny ───────────
+   Promień bierzemy z motywu (--radius). Elementy, które same ustawiają
+   promień (np. pigułki, awatary), zachowują swój styl — styl inline ma
+   pierwszeństwo przed tymi regułami. */
+[data-radius-scope] button,
+[data-radius-scope] input:not([type="checkbox"]):not([type="radio"]),
+[data-radius-scope] select,
+[data-radius-scope] textarea,
+[data-radius-scope] a.btn-oxblood,
+[data-radius-scope] a.btn-ghost-parchment {
+  border-radius: var(--radius);
+}
+
+/* Powierzchnie z pełną ramką (kafle, karty, okna) — pomijamy ramki jednostronne */
+[data-radius-scope] div[style*="solid"]:not([style*="borderBottom"]):not([style*="borderTop"]):not([style*="borderLeft"]):not([style*="borderRight"]),
+[data-radius-scope] a[style*="solid"]:not([style*="borderBottom"]):not([style*="borderTop"]):not([style*="borderLeft"]):not([style*="borderRight"]),
+[data-radius-scope] section[style*="solid"]:not([style*="borderBottom"]):not([style*="borderTop"]):not([style*="borderLeft"]):not([style*="borderRight"]) {
+  border-radius: var(--radius);
+}
+
 /* Print styles — clean voucher / document printing via browser */
 @media print {
     body::before {

@@ -833,6 +833,10 @@ export default async function (req: Request): Promise<Response> {
       if (action === 'update' || action === 'delete') {
         current = await ent.get(body.id);
         if (!current) return Response.json({ error: 'Rekord nie istnieje' }, { status: 404 });
+        if (action === 'delete') {
+          const blocked = protectedDeleteError(entityName, current);
+          if (blocked) return Response.json({ error: blocked }, { status: 400 });
+        }
       }
       const touched = action === 'update' ? Object.keys(dat.changes) : action === 'create' ? Object.keys(dat) : ['*cały rekord*'];
       const sensitiveFields = touched.filter(f => cfg.sensitive.includes(f));
@@ -861,6 +865,8 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'delete') {
       const record = await ent.get(body.id);
       if (!record) return Response.json({ error: 'Rekord nie istnieje' }, { status: 404 });
+      const blocked = protectedDeleteError(entityName, record);
+      if (blocked) return Response.json({ error: blocked }, { status: 400 });
       if (entityName === 'Booking') {
         // Audyt — stempel autora przed usunięciem (wpis audytu odczyta te pola)
         await ent.update(body.id, { last_editor: 'dashboard', last_editor_id: user.id, last_editor_name: user.full_name || user.email || '', last_editor_role: user.role }).catch(() => {});
@@ -999,6 +1005,18 @@ export default async function (req: Request): Promise<Response> {
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
+}
+
+// Rekordy, których nie wolno usunąć: kluczowy produkt voucherowy oraz dokumenty
+// stałe (regulamin, cookies, prywatność, aftercare). Można je edytować lub wyłączyć.
+function protectedDeleteError(entityName: string, record: any): string | null {
+  if (entityName === 'ShopProduct' && record && (record.is_voucher || record.pricing_mode === 'slider')) {
+    return 'Produkt typu voucher jest kluczowy — nie można go usunąć. Można go edytować lub ukryć (is_active=false).';
+  }
+  if (entityName === 'TermsAndConditions' || entityName === 'Instruction') {
+    return 'Dokumenty stałe (regulamin, cookies, prywatność, aftercare) są chronione — można je edytować, zmienić nazwę lub wyłączyć (is_enabled=false), ale nie usunąć.';
+  }
+  return null;
 }
 
 // Pobiera WSZYSTKIE dopasowania (kolejne strony), żeby masowa zmiana nie pominęła

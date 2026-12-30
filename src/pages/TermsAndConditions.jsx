@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 
+// Regulamin studia — stały dokument w kodzie (klucz 'default').
+// Można go edytować, zmienić nazwę lub wyłączyć, ale nie usunąć.
 export default function TermsAndConditions() {
   const [terms, setTerms] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -16,7 +18,7 @@ export default function TermsAndConditions() {
         if (!doc) { setLoading(false); return; }
 
         if (lang && lang !== 'pl' && doc.translations?.[lang]) {
-          setTerms({ title: doc.translations[lang].title, content: doc.translations[lang].content });
+          setTerms({ title: doc.translations[lang].title, content: doc.translations[lang].content, is_enabled: doc.is_enabled });
         } else if (lang && lang !== 'pl') {
           // Fetch translation via backend function
           const res = await base44.functions.invoke('translateDocument', {
@@ -25,12 +27,12 @@ export default function TermsAndConditions() {
             target_lang: lang
           });
           if (res.data?.title) {
-            setTerms({ title: res.data.title, content: res.data.content });
+            setTerms({ title: res.data.title, content: res.data.content, is_enabled: doc.is_enabled });
           } else {
-            setTerms({ title: doc.title, content: doc.content });
+            setTerms({ title: doc.title, content: doc.content, is_enabled: doc.is_enabled });
           }
         } else {
-          setTerms({ title: doc.title, content: doc.content });
+          setTerms({ title: doc.title, content: doc.content, is_enabled: doc.is_enabled });
         }
       } catch (e) {
         console.error(e);
@@ -40,8 +42,10 @@ export default function TermsAndConditions() {
     load();
   }, [lang]);
 
+  const disabled = terms?.is_enabled === false;
+
   return (
-    <div style={{ minHeight: '100vh', background: 'hsl(var(--background))', color: 'hsl(var(--foreground))', padding: '60px 24px' }}>
+    <div data-radius-scope style={{ minHeight: '100vh', background: 'hsl(var(--background))', color: 'hsl(var(--foreground))', padding: '60px 24px' }}>
       <div style={{ maxWidth: '800px', margin: '0 auto' }}>
         {loading ? (
           <div style={{ textAlign: 'center', color: 'rgb(var(--foreground-rgb) / 0.4)', fontFamily: 'var(--font-mono)', fontSize: '12px', letterSpacing: '0.1em' }}>
@@ -50,6 +54,15 @@ export default function TermsAndConditions() {
         ) : !terms ? (
           <div style={{ textAlign: 'center', color: 'rgb(var(--foreground-rgb) / 0.4)', fontFamily: 'var(--font-mono)', fontSize: '12px', letterSpacing: '0.1em' }}>
             Brak regulaminu.
+          </div>
+        ) : disabled ? (
+          <div style={{ textAlign: 'center', padding: '32px 24px', border: '0.5px solid hsl(var(--border))' }}>
+            <p style={{ fontFamily: 'var(--font-display)', fontSize: '1.8rem', letterSpacing: '0.04em', marginBottom: '10px' }}>
+              Dokument chwilowo niedostępny
+            </p>
+            <p style={{ color: 'rgb(var(--foreground-rgb) / 0.6)', fontFamily: 'var(--font-mono)', fontSize: '11px', lineHeight: 1.7, letterSpacing: '0.04em' }}>
+              Regulamin jest w tej chwili wyłączony. Wróć do nas wkrótce lub napisz do studia.
+            </p>
           </div>
         ) : (
           <>

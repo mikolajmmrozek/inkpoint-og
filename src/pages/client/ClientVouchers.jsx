@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Gift, QrCode, ExternalLink, Copy, Check, Clock } from 'lucide-react';
+import { Gift, QrCode, ExternalLink, Copy, Check, ShoppingBag } from 'lucide-react';
 import ClaimVoucherForm from '@/components/client/ClaimVoucherForm';
+import { voucherProductOf } from '@/lib/shop';
 
 export default function ClientVouchers() {
   const { user, theme } = useOutletContext();
@@ -10,6 +11,7 @@ export default function ClientVouchers() {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(null);
   const [qrFor, setQrFor] = useState(null);
+  const [voucherProduct, setVoucherProduct] = useState(null);
 
   const t = theme === 'light'
     ? { bg: '#FFFFFF', border: '#E5E5E5', title: '#111111', text: '#111111', muted: 'rgba(0,0,0,0.65)', mutedLow: 'rgba(0,0,0,0.55)', fuchsia: 'var(--brand)', panelBg: '#FAFAFA' }
@@ -22,6 +24,10 @@ export default function ClientVouchers() {
 
   useEffect(() => {
     if (user?.email) load();
+    // Voucher sklepu — stały produkt, do którego prowadzi przycisk w tej karcie.
+    base44.entities.ShopProduct.filter({ is_voucher: true }, 'order', 50)
+      .then(list => setVoucherProduct(voucherProductOf(list)))
+      .catch(() => {});
   }, [user]);
 
   const computeStatus = (p) => {
@@ -67,6 +73,16 @@ export default function ClientVouchers() {
           Pokaż kod lub QR w studio, aby zrealizować voucher na sesję.
         </p>
       </div>
+
+      {voucherProduct && (
+        <Link
+          to={`/sklep/produkt/${voucherProduct.slug || voucherProduct.id}`}
+          className="btn-oxblood inline-flex items-center gap-2 mb-8"
+          style={{ fontSize: '9px', padding: '11px 18px', textDecoration: 'none' }}
+        >
+          <ShoppingBag size={12} /> PRZEJDŹ DO SKLEPU
+        </Link>
+      )}
 
       <ClaimVoucherForm onClaimed={load} />
 

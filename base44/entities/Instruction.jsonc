@@ -11,7 +11,7 @@
         "before_piercing",
         "after_piercing"
       ],
-      "description": "Typ instrukcji"
+      "description": "Typ instrukcji \u2014 sta\u0142e miejsce dokumentu w kodzie"
     },
     "title": {
       "type": "string",
@@ -21,6 +21,11 @@
       "type": "string",
       "description": "Tre\u015b\u0107 instrukcji (HTML lub tekst)"
     },
+    "is_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "True = instrukcja widoczna publicznie. False = wy\u0142\u0105czona \u2014 strona pokazuje informacj\u0119 o niedost\u0119pno\u015bci, a rekord zostaje (instrukcji sta\u0142ych nie usuwa si\u0119)."
+    },
     "translations": {
       "type": "object",
       "description": "Cached translations keyed by language code, e.g. { en: { title, content }, de: { title, content } }"
@@ -29,5 +34,19 @@
   "required": [
     "type",
     "title"
-  ]
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": false
+  }
 }

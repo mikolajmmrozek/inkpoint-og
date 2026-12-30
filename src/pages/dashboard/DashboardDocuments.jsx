@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useTheme } from './Dashboard';
-import { Plus, Trash2, X, Pencil, FileText, Eye, Printer, Share2, Globe } from 'lucide-react';
-import ConfirmDeleteDialog from '@/components/ui/ConfirmDeleteDialog';
+import { Plus, X, Pencil, FileText, Eye, Printer, Share2, Globe, Power } from 'lucide-react';
 import ShopDocumentsSection from '@/components/dashboard/shop/ShopDocumentsSection';
 
 const LANG_OPTIONS = [
@@ -49,11 +48,6 @@ export default function DashboardDocuments() {
   const [shareSending, setShareSending] = useState(false);
   const [shareResult, setShareResult] = useState(null); // 'ok' | 'error'
 
-  // Delete confirm
-  const [deleteConfirmInstr, setDeleteConfirmInstr] = useState(null); // instruction id to delete
-  const [deleteConfirmTerms, setDeleteConfirmTerms] = useState(false);
-  const [deleteConfirmLegal, setDeleteConfirmLegal] = useState(null); // 'cookies' | 'privacy'
-
   // Edit modal
   const [editingInstr, setEditingInstr] = useState(null);
   const [editingTerms, setEditingTerms] = useState(false);
@@ -99,30 +93,51 @@ export default function DashboardDocuments() {
     }
   };
 
-  const handleDeleteInstr = async (id) => {
-    await base44.entities.Instruction.delete(id);
-    setInstructions(i => i.filter(x => x.id !== id));
-    setDeleteConfirmInstr(null);
-    setViewDoc(null);
+  // ── Dokumenty stałe: można edytować, zmienić nazwę lub wyłączyć — nie usunąć ──
+  const toggleInstr = async (type, instr) => {
+    const next = !(instr?.is_enabled !== false);
+    if (instr?.id) {
+      await base44.entities.Instruction.update(instr.id, { is_enabled: next });
+      setInstructions(list => list.map(x => x.id === instr.id ? { ...x, is_enabled: next } : x));
+    } else {
+      const created = await base44.entities.Instruction.create({
+        type,
+        title: INSTRUCTION_TYPES.find(x => x.key === type)?.label || '',
+        content: '',
+        is_enabled: next,
+      });
+      setInstructions(list => [...list, created]);
+    }
   };
 
-  const handleDeleteTerms = async () => {
+  const toggleTerms = async () => {
+    const next = !(terms?.is_enabled !== false);
     if (terms?.id) {
-      await base44.entities.TermsAndConditions.delete(terms.id);
-      setTerms(null);
+      await base44.entities.TermsAndConditions.update(terms.id, { is_enabled: next });
+      setTerms({ ...terms, is_enabled: next });
+    } else {
+      const created = await base44.entities.TermsAndConditions.create({ key: 'default', title: 'Regulamin Studia', content: '', is_enabled: next });
+      setTerms(created);
     }
-    setDeleteConfirmTerms(false);
-    setViewDoc(null);
   };
 
-  const handleDeleteLegal = async () => {
-    const existing = deleteConfirmLegal === 'cookies' ? cookiesPolicy : privacyPolicy;
+  const toggleLegal = async (which) => {
+    const existing = which === 'cookies' ? cookiesPolicy : privacyPolicy;
+    const key = which === 'cookies' ? 'cookies_policy' : 'privacy_policy';
+    const next = !(existing?.is_enabled !== false);
     if (existing?.id) {
-      await base44.entities.TermsAndConditions.delete(existing.id);
-      if (deleteConfirmLegal === 'cookies') setCookiesPolicy(null); else setPrivacyPolicy(null);
+      await base44.entities.TermsAndConditions.update(existing.id, { is_enabled: next });
+      const updated = { ...existing, is_enabled: next };
+      if (which === 'cookies') setCookiesPolicy(updated); else setPrivacyPolicy(updated);
+    } else {
+      const created = await base44.entities.TermsAndConditions.create({
+        key,
+        title: which === 'cookies' ? 'Polityka Cookies' : 'Polityka Prywatności',
+        content: '',
+        is_enabled: next,
+      });
+      if (which === 'cookies') setCookiesPolicy(created); else setPrivacyPolicy(created);
     }
-    setDeleteConfirmLegal(null);
-    setViewDoc(null);
   };
 
   const handleSaveTerms = async () => {
@@ -243,7 +258,7 @@ export default function DashboardDocuments() {
   };
 
   // ── Document card ──────────────────────────────────────────────────────
-  const DocCard = ({ label, title, content, onView, onEdit, onDelete, onPrint, onShare }) => (
+  const DocCard = ({ label, title, content, onView, onEdit, onPrint, onShare, enabled, onToggle }) => (
     <div style={{ border: `0.5px solid ${t.border}`, padding: '16px 20px', background: t.cardBg, borderRadius: 'var(--radius)' }}>
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
@@ -252,6 +267,7 @@ export default function DashboardDocuments() {
             <p style={{ ...display, fontSize: '1.1rem', color: t.title, letterSpacing: '0.04em', lineHeight: 1.1 }}>{label}</p>
             {title && <p style={{ ...mono, fontSize: '9px', color: t.fuchsia, marginTop: '3px' }}>{title}</p>}
             {!content && <p style={{ ...mono, fontSize: '8px', color: t.muted, marginTop: '3px', letterSpacing: '0.08em' }}>BRAK TREŚCI</p>}
+            {enabled === false && <p style={{ ...mono, fontSize: '8px', color: '#f59e0b', marginTop: '3px', letterSpacing: '0.08em' }}>WYŁĄCZONY — STRONA POKAZUJE NIEDOSTĘPNOŚĆ</p>}
           </div>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
@@ -267,9 +283,9 @@ export default function DashboardDocuments() {
           <button onClick={onEdit} title="Edytuj" style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.fuchsia, padding: '6px' }}>
             <Pencil size={14} />
           </button>
-          {onDelete && (
-            <button onClick={() => onDelete()} disabled={!content} title="Usuń" style={{ background: 'none', border: 'none', cursor: content ? 'pointer' : 'default', color: t.muted, padding: '6px', opacity: content ? 1 : 0.3 }}>
-              <Trash2 size={14} />
+          {onToggle && (
+            <button onClick={onToggle} title={enabled === false ? 'Włącz dokument' : 'Wyłącz dokument'} style={{ background: 'none', border: 'none', cursor: 'pointer', color: enabled === false ? t.muted : '#16a34a', padding: '6px' }}>
+              <Power size={14} />
             </button>
           )}
         </div>
@@ -388,11 +404,11 @@ export default function DashboardDocuments() {
             </button>
             {isInstr && docData?.id && (
               <button
-                onClick={() => setDeleteConfirmInstr(docData.id)}
+                onClick={() => { toggleInstr(viewDoc.typeKey, docData); setViewDoc(null); setTranslatedContent(null); setViewLang('pl'); }}
                 className="flex items-center gap-2"
-                style={{ ...mono, fontSize: '9px', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '10px 20px', border: `0.5px solid ${t.border}`, color: t.muted, background: 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)' }}
+                style={{ ...mono, fontSize: '9px', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '10px 20px', border: `0.5px solid ${t.border}`, color: docData?.is_enabled === false ? t.fuchsia : t.muted, background: 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)' }}
               >
-                <Trash2 size={12} /> USUŃ
+                <Power size={12} /> {docData?.is_enabled === false ? 'WŁĄCZ' : 'WYŁĄCZ'}
               </button>
             )}
           </div>
@@ -432,7 +448,8 @@ export default function DashboardDocuments() {
                    content={instr?.content}
                    onView={() => openViewDoc({ kind: 'instr', data: instr, typeKey: type.key })}
                    onEdit={() => { setInstrForm(instr || { type: type.key, title: '', content: '' }); setEditingInstr(instr?.id || type.key); setSaveError(null); }}
-                   onDelete={instr ? () => setDeleteConfirmInstr(instr.id) : null}
+                   enabled={instr?.is_enabled !== false}
+                   onToggle={() => toggleInstr(type.key, instr)}
                    onPrint={() => handlePrint(instr, type.label, null)}
                    onShare={() => handleShare(instr, type.label)}
                   />
@@ -459,7 +476,8 @@ export default function DashboardDocuments() {
               content={terms?.content}
               onView={() => openViewDoc({ kind: 'terms', data: terms, label: 'Regulamin Studia' })}
               onEdit={() => { setTermsForm(terms || { title: '', content: '' }); setEditingTerms(true); setSaveError(null); }}
-              onDelete={() => setDeleteConfirmTerms(true)}
+              enabled={terms?.is_enabled !== false}
+              onToggle={toggleTerms}
               onPrint={() => handlePrint(terms, 'Regulamin Studia', null)}
               onShare={() => handleShare(terms, 'Regulamin Studia')}
             />
@@ -484,7 +502,8 @@ export default function DashboardDocuments() {
                 content={cookiesPolicy?.content}
                 onView={() => openViewDoc({ kind: 'terms', data: cookiesPolicy, label: 'Polityka Cookies', legalKey: 'cookies' })}
                 onEdit={() => { setLegalForm(cookiesPolicy || { title: 'Polityka Cookies', content: '' }); setEditingLegal('cookies'); setSaveError(null); }}
-                onDelete={() => setDeleteConfirmLegal('cookies')}
+                enabled={cookiesPolicy?.is_enabled !== false}
+                onToggle={() => toggleLegal('cookies')}
                 onPrint={() => handlePrint(cookiesPolicy, 'Polityka Cookies', null)}
                 onShare={() => handleShare(cookiesPolicy, 'Polityka Cookies')}
               />
@@ -494,7 +513,8 @@ export default function DashboardDocuments() {
                 content={privacyPolicy?.content}
                 onView={() => openViewDoc({ kind: 'terms', data: privacyPolicy, label: 'Polityka Prywatności', legalKey: 'privacy' })}
                 onEdit={() => { setLegalForm(privacyPolicy || { title: 'Polityka Prywatności', content: '' }); setEditingLegal('privacy'); setSaveError(null); }}
-                onDelete={() => setDeleteConfirmLegal('privacy')}
+                enabled={privacyPolicy?.is_enabled !== false}
+                onToggle={() => toggleLegal('privacy')}
                 onPrint={() => handlePrint(privacyPolicy, 'Polityka Prywatności', null)}
                 onShare={() => handleShare(privacyPolicy, 'Polityka Prywatności')}
               />
@@ -504,33 +524,6 @@ export default function DashboardDocuments() {
           <ShopDocumentsSection />
         </div>
       )}
-
-      <ConfirmDeleteDialog
-        open={!!deleteConfirmInstr}
-        title="Usuń dokument"
-        message="Czy na pewno chcesz usunąć ten dokument? Tej operacji nie można cofnąć."
-        onConfirm={() => handleDeleteInstr(deleteConfirmInstr)}
-        onCancel={() => setDeleteConfirmInstr(null)}
-        theme={theme}
-      />
-
-      <ConfirmDeleteDialog
-        open={deleteConfirmTerms}
-        title="Usuń Regulamin Studia"
-        message="Czy na pewno chcesz usunąć Regulamin Studia? Tej operacji nie można cofnąć."
-        onConfirm={handleDeleteTerms}
-        onCancel={() => setDeleteConfirmTerms(false)}
-        theme={theme}
-      />
-
-      <ConfirmDeleteDialog
-        open={!!deleteConfirmLegal}
-        title={`Usuń ${deleteConfirmLegal === 'cookies' ? 'Politykę Cookies' : 'Politykę Prywatności'}`}
-        message="Czy na pewno chcesz usunąć ten dokument? Tej operacji nie można cofnąć."
-        onConfirm={handleDeleteLegal}
-        onCancel={() => setDeleteConfirmLegal(null)}
-        theme={theme}
-      />
 
       {/* View modal */}
       <ViewModal />
