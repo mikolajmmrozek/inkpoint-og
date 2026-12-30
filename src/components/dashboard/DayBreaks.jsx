@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Check, X } from 'lucide-react';
+import { Check, X, Coffee } from 'lucide-react';
 import { getBreaksForDay } from '@/lib/availability';
 import TimeDropdown from '@/components/dashboard/TimeDropdown';
 import BreakRow from '@/components/dashboard/BreakRow';
@@ -81,7 +81,10 @@ export default function DayBreaks({ day, artistId, records, onChanged, adding, o
       ))}
 
       {adding && (
-        <div className="flex items-center" style={{ gap: '6px', paddingLeft: '40px', paddingTop: '6px' }}>
+        <div className="flex items-center" style={{ gap: '6px', paddingTop: '6px' }}>
+          <div style={{ width: '34px', flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
+            <Coffee size={11} color="var(--brand)" />
+          </div>
           <div style={{ width: '84px' }}>
             <TimeDropdown value={from} onChange={setFrom} border={border} text={text} />
           </div>

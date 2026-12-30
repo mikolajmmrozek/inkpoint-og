@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, X, Coffee } from 'lucide-react';
 import TimeDropdown from '@/components/dashboard/TimeDropdown';
 
 // Zapisana przerwa dnia — godziny w takich samych okienkach jak grafik dnia,
@@ -23,7 +23,10 @@ export default function BreakRow({ brk, onSave, onDelete, busy, border, text, mu
   });
 
   return (
-    <div className="flex items-center" style={{ gap: '6px', paddingLeft: '40px', paddingTop: '4px' }}>
+    <div className="flex items-center" style={{ gap: '6px', paddingTop: '4px' }}>
+      <div style={{ width: '34px', flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
+        <Coffee size={11} color="var(--brand)" />
+      </div>
       <div style={{ width: '84px' }}>
         <TimeDropdown value={from} onChange={setFrom} border={border} text={text} />
       </div>
