@@ -29,6 +29,7 @@ const toISO = (dateStr) => (dateStr ? new Date(`${dateStr}T00:00:00`).toISOStrin
 const EMPTY_FORM = {
   type: 'voucher',
   code: '',
+  title: '',
   value_type: 'amount',
   value: '',
   usage_mode: 'single',
@@ -121,6 +122,7 @@ export default function DashboardPromotions() {
       assigned_until: p.assigned_until ? p.assigned_until.slice(0, 10) : '',
       send_email: false,
       email_to: '',
+      title: p.title || '',
       admin_notes: p.admin_notes || '',
     });
     setCreateOpen(true);
@@ -146,6 +148,7 @@ export default function DashboardPromotions() {
           assignment_permanent: form.type === 'voucher' ? true : form.assignment_permanent,
           assigned_until: form.type === 'voucher' ? '' : (form.assigned_until ? toISO(form.assigned_until.slice(0, 10)) : ''),
           is_active: form.type === 'discount' ? form.is_active : undefined,
+          title: form.title || '',
           admin_notes: form.admin_notes || '',
         });
         toast({ title: 'Zapisano zmiany' });
@@ -164,6 +167,7 @@ export default function DashboardPromotions() {
           is_active: form.type === 'discount' ? form.is_active : undefined,
           send_email: form.send_email,
           email_to: form.send_email ? form.email_to : undefined,
+          title: form.title.trim() || undefined,
           admin_notes: form.admin_notes || undefined,
         });
         if (res?.data?.email?.error) toast({ title: 'Voucher utworzony, ale e-mail nie wysłany', description: res.data.email.error, variant: 'destructive' });
@@ -245,6 +249,7 @@ export default function DashboardPromotions() {
       const q = search.toLowerCase();
       const email = (p.assigned_client_email || '').toLowerCase();
       const matchesCode = p.code?.toLowerCase().includes(q);
+      const matchesTitle = (p.title || '').toLowerCase().includes(q);
       const matchesEmail = email.includes(q);
       const matchesClient = email && clients.some(c => {
         const cEmail = (c.email || '').toLowerCase();
@@ -252,7 +257,7 @@ export default function DashboardPromotions() {
         const name = `${c.first_name || ''} ${c.last_name || ''} ${c.name || ''}`.toLowerCase();
         return name.includes(q);
       });
-      if (!matchesCode && !matchesEmail && !matchesClient) return false;
+      if (!matchesCode && !matchesTitle && !matchesEmail && !matchesClient) return false;
     }
     return true;
   });
@@ -323,7 +328,7 @@ export default function DashboardPromotions() {
         </div>
         <div className="flex-1 min-w-[200px]">
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '8px' }}>SZUKAJ</p>
-          <input type="text" placeholder="Kod lub e-mail..." value={search} onChange={e => setSearch(e.target.value)} style={{ width: '100%', background: 'transparent', border: `0.5px solid ${t.border}`, padding: '7px 12px', fontSize: '13px', color: t.text, fontFamily: 'var(--font-body)', outline: 'none', borderRadius: 'var(--radius)' }} onFocus={e => e.target.style.borderColor = 'var(--brand)'} onBlur={e => e.target.style.borderColor = t.border} />
+          <input type="text" placeholder="Kod, tytuł lub e-mail..." value={search} onChange={e => setSearch(e.target.value)} style={{ width: '100%', background: 'transparent', border: `0.5px solid ${t.border}`, padding: '7px 12px', fontSize: '13px', color: t.text, fontFamily: 'var(--font-body)', outline: 'none', borderRadius: 'var(--radius)' }} onFocus={e => e.target.style.borderColor = 'var(--brand)'} onBlur={e => e.target.style.borderColor = t.border} />
         </div>
       </div>
 
@@ -352,6 +357,9 @@ export default function DashboardPromotions() {
             return (
               <div key={p.id} className="grid grid-cols-2 md:grid-cols-12 gap-2 px-4 py-3 items-center" style={{ borderBottom: rowBorder }}>
                 <div className="col-span-2 md:col-span-2">
+                  {p.title && (
+                    <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--brand)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '3px', wordBreak: 'break-word' }}>{p.title}</p>
+                  )}
                   <div className="flex items-center gap-2">
                     <p style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', letterSpacing: '0.12em', color: t.title, fontWeight: 600 }}>{p.code}</p>
                     <button onClick={() => copyCode(p)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.muted, padding: '2px' }}>
@@ -401,6 +409,9 @@ export default function DashboardPromotions() {
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '2px 7px', border: '0.5px solid rgb(var(--brand-rgb) /0.4)', color: 'var(--brand)' }}>KOD ZNIŻKOWY</span>
                   <StatusBadge st={st} />
                 </div>
+                {p.title && (
+                  <p style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--brand)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '4px', wordBreak: 'break-word' }}>{p.title}</p>
+                )}
                 <div className="flex items-center gap-2 mb-2">
                   <p style={{ fontFamily: 'var(--font-mono)', fontSize: '18px', letterSpacing: '0.15em', color: t.title, fontWeight: 600 }}>{p.code}</p>
                   <button onClick={() => copyCode(p)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.muted, padding: '2px' }}>{copied === p.id ? <Check size={13} color="#16a34a" /> : <Copy size={13} />}</button>
@@ -542,6 +553,20 @@ export default function DashboardPromotions() {
               )}
 
               <div style={{ borderTop: `0.5px solid ${t.border}`, paddingTop: '20px' }}>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '12px' }}>TYTUŁ (TYLKO DLA ADMINÓW)</p>
+                {label('Krótki opis, np. Kasia urodziny — widoczny w panelu i wyszukiwaniu, niewidoczny dla klienta')}
+                <input
+                  type="text"
+                  value={form.title || ''}
+                  onChange={e => set('title', e.target.value)}
+                  placeholder="np. Kasia urodziny"
+                  style={{ ...inputStyle, color: t.text, borderBottomColor: t.border }}
+                  onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'}
+                  onBlur={e => e.target.style.borderBottomColor = t.border}
+                />
+              </div>
+
+              <div style={{ borderTop: `0.5px solid ${t.border}`, paddingTop: '20px' }}>
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '12px' }}>NOTATKI (WEWNĘTRZNE)</p>
                 {label('Notatka dla administratorów — np. kto dla kogo kupił (niewidoczna dla klienta)')}
                 <textarea
@@ -622,6 +647,9 @@ export default function DashboardPromotions() {
             <button onClick={() => setQrFor(null)} style={{ alignSelf: 'flex-end', color: t.muted, background: 'none', border: 'none', cursor: 'pointer', marginBottom: '12px' }}><X size={22} /></button>
             <div style={{ border: `0.5px solid ${t.border}`, background: t.modalBg, padding: '24px', borderRadius: 'var(--radius)' }}>
               <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--brand)', letterSpacing: '0.2em', textTransform: 'uppercase', textAlign: 'center', marginBottom: '8px' }}>VOUCHER · {qrFor.code}</p>
+              {qrFor.title && (
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.1em', textTransform: 'uppercase', textAlign: 'center', marginBottom: '8px' }}>{qrFor.title}</p>
+              )}
               {qrFor.qr_code_url && <img src={qrFor.qr_code_url} alt="QR" style={{ width: '260px', height: '260px', display: 'block', margin: '0 auto' }} />}
               <p style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', color: 'var(--brand)', textAlign: 'center', marginTop: '12px' }}>{valueStr(qrFor)}</p>
             </div>

@@ -14,6 +14,10 @@
       "type": "string",
       "description": "Unikalny kod (kr\u00f3tki ci\u0105g alfanumeryczny)"
     },
+    "title": {
+      "type": "string",
+      "description": "Tytu\u0142 / adnotacja vouchera widoczna wy\u0142\u0105cznie dla administrator\u00f3w, np. \u201eKasia urodziny\u201d. U\u017cywana te\u017c do wyszukiwania. Nie pokazywana klientowi."
+    },
     "value_type": {
       "type": "string",
       "enum": [

@@ -139,6 +139,9 @@ export default function VoucherPicker({ t, onApplied, applied }) {
         <Check size={14} color="#16a34a" />
         <div className="flex-1 min-w-0">
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', letterSpacing: '0.12em', color: t.title, fontWeight: 600 }}>{applied.code}</p>
+          {applied.title && (
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--brand)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{applied.title}</p>
+          )}
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.05em' }}>
             {amt} PLN{applied._isGrace ? ' · ostatnia szansa' : ''}{applied.balance !== undefined && applied.balance !== applied.value ? ` · saldo ${applied.balance}` : ''}
           </p>

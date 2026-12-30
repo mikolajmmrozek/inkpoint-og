@@ -259,7 +259,7 @@ export default async function (req: Request): Promise<Response> {
       if (amount <= 0 && !isGrace) return Response.json({ error: 'Voucher wykorzystany' }, { status: 400 });
       return Response.json({
         voucher: {
-          id: p.id, code: p.code, type: p.type,
+          id: p.id, code: p.code, type: p.type, title: p.title,
           value: p.value, balance: p.balance, original_value: p.original_value,
           expires_at: p.expires_at, is_grace: !!isGrace,
           grace_value: p.grace_value, grace_expires_at: p.grace_expires_at,
@@ -315,6 +315,7 @@ export default async function (req: Request): Promise<Response> {
         type, code, value_type, value, original_value: value, balance: value,
         usage_mode, assigned_client_email, assigned_until, assignment_permanent,
         expires_at, qr_code_url, status: 'active',
+        title: body.title || '',
         admin_notes: body.admin_notes || '',
       });
 
@@ -346,6 +347,7 @@ export default async function (req: Request): Promise<Response> {
       if (body.assigned_client_email !== undefined) updates.assigned_client_email = body.assigned_client_email || '';
       if (body.assignment_permanent !== undefined) updates.assignment_permanent = !!body.assignment_permanent;
       if (body.assigned_until !== undefined) updates.assigned_until = body.assigned_until || '';
+      if (body.title !== undefined) updates.title = body.title || '';
       if (body.admin_notes !== undefined) updates.admin_notes = body.admin_notes || '';
       if (body.is_active !== undefined) updates.is_active = !!body.is_active;
       const updated = await base44.entities.Promotion.update(body.promotion_id, updates);
