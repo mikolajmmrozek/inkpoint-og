@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Plus, Search, Trash2, Tag, X, ScanLine } from 'lucide-react';
-import { money } from '@/lib/shop';
+import { money, unitPrice, multipacksOf, packPrice, packUnits } from '@/lib/shop';
 import { r2, afterDiscount, discountOf } from '@/lib/settlement';
 import { normalizeSku } from '@/lib/sku';
 import BarcodeScanner from '@/components/shop/BarcodeScanner';
+import QtyStepper from '@/components/dashboard/QtyStepper';
 
 const input = {
   background: 'transparent',
@@ -84,12 +85,25 @@ export default function SettlementProducts({ value = [], onChange, t }) {
 
   const categories = [...new Set(sellable.map((p) => (p.category_name || '').trim()).filter(Boolean))];
 
+  // Cena sztuki jak w sklepie: zniżka sklepowa produktu, a przy większej liczbie sztuk
+  // także cena wielosztuku (gdy liczba sztuk jest jego wielokrotnością).
+  const unitFor = (product, variantKey, qty) => {
+    const variant = (product.variants || []).find((v) => v.key === variantKey) || null;
+    const base = r2(unitPrice(product, variant));
+    let unit = base;
+    multipacksOf(product, variant).forEach((pack) => {
+      const units = packUnits(pack);
+      if (qty >= units && qty % units === 0) unit = Math.min(unit, r2(packPrice(base, pack) / units));
+    });
+    return unit;
+  };
+
   const add = (product, variantKey) => {
     const variants = product.variants || [];
     const variant = variantKey
       ? variants.find((v) => v.key === variantKey) || null
       : variants.find((v) => v.is_active !== false) || null;
-    const price = r2(variant ? variant.price : product.price);
+    const price = unitFor(product, variant?.key || '', 1);
     onChange([...value, {
       product_id: product.id,
       name: product.name,
@@ -117,14 +131,24 @@ export default function SettlementProducts({ value = [], onChange, t }) {
 
   const setVariant = (index, product, variantKey) => {
     const variant = (product.variants || []).find((v) => v.key === variantKey);
-    const unit = r2(variant ? variant.price : product.price);
     const item = value[index];
+    const unit = unitFor(product, variantKey, Number(item.qty) || 1);
     update(index, {
       variant_key: variantKey,
       variant_label: variant ? (variant.options || []).map((o) => o.value).join(' / ') : '',
       unit_price: unit,
       price: afterDiscount(unit, item.discount_type, item.discount_value),
     });
+  };
+
+  // Zmiana liczby sztuk przelicza cenę sztuki (promocja sklepowa i wielosztuki).
+  const setQty = (index, qty) => {
+    const item = value[index];
+    const next = Math.max(1, Math.round(num(qty)));
+    const product = products.find((p) => p.id === item.product_id);
+    if (!product) { update(index, { qty: next }); return; }
+    const unit = unitFor(product, item.variant_key, next);
+    update(index, { qty: next, unit_price: unit, price: afterDiscount(unit, item.discount_type, item.discount_value) });
   };
 
   // Zeskanowany kod = SKU produktu albo SKU wariantu — od razu dodajemy pozycję.
@@ -245,12 +269,11 @@ export default function SettlementProducts({ value = [], onChange, t }) {
                       {item.variant_label ? ` · ${item.variant_label}` : ''}
                     </p>
                   </div>
-                  <input
-                    type="number"
-                    min="1"
-                    value={item.qty}
-                    onChange={(e) => update(i, { qty: Math.max(1, Math.round(num(e.target.value))) })}
-                    style={{ ...input, color: t.text, borderBottomColor: t.border, width: '44px', textAlign: 'center' }}
+                  <QtyStepper
+                    qty={item.qty}
+                    t={t}
+                    onChange={(q) => setQty(i, q)}
+                    onRemove={() => onChange(value.filter((_, idx) => idx !== i))}
                   />
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#16a34a', minWidth: '68px', textAlign: 'right' }}>{money(r2(item.price) * num(item.qty))}</span>
                   <button onClick={() => setDiscountFor(showDiscount ? null : i)} title="Rabat na tę pozycję" style={{ background: 'none', border: 'none', cursor: 'pointer', color: showDiscount || discounted ? 'var(--brand)' : t.muted, padding: '3px' }}>
