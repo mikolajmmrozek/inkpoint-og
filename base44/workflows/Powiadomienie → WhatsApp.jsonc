@@ -1,0 +1,41 @@
+{
+  "name": "Powiadomienie \u2192 WhatsApp",
+  "description": "Ka\u017cde nowe powiadomienie panelowe trafia do kolejki WhatsApp administratora, z linkiem do w\u0142a\u015bciwego widoku.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "Notification",
+      "events": [
+        "create"
+      ]
+    },
+    "condition": null
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "powiadomienie_whatsapp",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "kolejka_whatsapp": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "whatsappFeed",
+            "args": {
+              "action": "queue",
+              "notification_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Dodaj do kolejki WhatsApp",
+            "description": "Tylko powiadomienia administrator\u00f3w"
+          }
+        }
+      }
+    ]
+  }
+}

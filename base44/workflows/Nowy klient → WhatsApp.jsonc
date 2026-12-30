@@ -1,0 +1,41 @@
+{
+  "name": "Nowy klient \u2192 WhatsApp",
+  "description": "Nowy profil klienta (formularz QR, rezerwacja, panel) trafia do kolejki WhatsApp administratora.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "Client",
+      "events": [
+        "create"
+      ]
+    },
+    "condition": null
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "nowy_klient_whatsapp",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "kolejka_whatsapp": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "whatsappFeed",
+            "args": {
+              "action": "queue",
+              "client_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Dodaj nowego klienta do kolejki",
+            "description": "Bez powt\u00f3rze\u0144 tego samego profilu"
+          }
+        }
+      }
+    ]
+  }
+}

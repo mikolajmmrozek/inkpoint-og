@@ -1,6 +1,6 @@
 import {
   Calendar, BookOpen, MessageSquare, FileText, BarChart2, UserCircle, Star, FolderOpen,
-  Scissors, Gift, ShoppingBag, CalendarDays, PieChart, ShieldCheck, Settings, Users, Mail,
+  Scissors, Gift, ShoppingBag, CalendarDays, PieChart, ShieldCheck, Settings, Users, Mail, Smartphone,
 } from 'lucide-react';
 
 // Menu panelu administracyjnego w kategoriach. Kolejność grup i pozycji = kolejność w panelu.
@@ -53,6 +53,7 @@ export const NAV_GROUPS = [
     items: [
       { path: '/dashboard/stats', label: 'Statystyki', icon: PieChart },
       { path: '/dashboard/artists', label: 'Artyści', icon: Users },
+      { path: '/dashboard/whatsapp', label: 'WhatsApp', icon: Smartphone },
       { path: '/dashboard/users', label: 'Użytkownicy', icon: ShieldCheck },
       { path: '/dashboard/settings', label: 'Ustawienia', icon: Settings },
     ],

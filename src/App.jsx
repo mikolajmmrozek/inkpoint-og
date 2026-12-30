@@ -56,6 +56,7 @@ import DashboardEvents from './pages/dashboard/DashboardEvents';
 import DashboardCampaigns from './pages/dashboard/DashboardCampaigns';
 import DashboardUsers from './pages/dashboard/DashboardUsers';
 import DashboardAgentActivity from './pages/dashboard/DashboardAgentActivity';
+import DashboardWhatsApp from './pages/dashboard/DashboardWhatsApp';
 import NotificationsPage from './pages/shared/NotificationsPage';
 import ArtistPanel from './pages/artist/ArtistPanel';
 import ArtistHome from './pages/artist/ArtistHome';
@@ -154,6 +155,7 @@ const AuthenticatedApp = () => {
         <Route path="shop" element={<DashboardShop />} />
         <Route path="users" element={<DashboardUsers />} />
         <Route path="agent-activity" element={<DashboardAgentActivity />} />
+        <Route path="whatsapp" element={<DashboardWhatsApp />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="change-requests" element={<Navigate to="/dashboard/bookings?view=pending" replace />} />
       </Route>
