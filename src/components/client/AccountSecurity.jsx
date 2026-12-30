@@ -11,8 +11,26 @@ export default function AccountSecurity({ user, client, t }) {
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState('');
 
-  const authProvider = client?.auth_provider || user?.auth_provider || user?.provider || user?.oauth_provider;
-  const isSocialLogin = authProvider && ['google', 'apple', 'facebook'].includes(authProvider.toLowerCase());
+  // Platforma nie podaje dostawcy logowania w obiekcie użytkownika — jedynym źródłem
+  // jest pole auth_provider na profilu klienta. Klienci studia logują się Google'em,
+  // więc brak wartości oznacza logowanie Google (nie „e-mail i hasło").
+  const authProvider = (client?.auth_provider || 'google').toLowerCase();
+  const isSocialLogin = authProvider !== 'email';
+  const [resetSent, setResetSent] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+
+  const handleSetPassword = async () => {
+    if (!user?.email) return;
+    setResetBusy(true);
+    try {
+      await base44.auth.resetPasswordRequest(user.email);
+      setResetSent(true);
+    } catch (err) {
+      setError('Nie udało się wysłać wiadomości. Spróbuj ponownie.');
+    } finally {
+      setResetBusy(false);
+    }
+  };
 
   const handleSave = async () => {
     setError('');
@@ -72,9 +90,9 @@ export default function AccountSecurity({ user, client, t }) {
     <label className="block mb-1" style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase' }}>{text}</label>
   );
 
-  const ProviderIcon = isSocialLogin && authProvider.toLowerCase() === 'apple' ? Apple : Mail;
+  const ProviderIcon = authProvider === 'apple' ? Apple : Mail;
   const providerLabel = isSocialLogin
-    ? authProvider.toLowerCase() === 'apple' ? 'Sign in with Apple' : authProvider.toLowerCase() === 'google' ? 'Google' : authProvider
+    ? authProvider === 'apple' ? 'Sign in with Apple' : authProvider === 'google' ? 'Google' : authProvider
     : 'E-mail i hasło';
 
   return (
@@ -106,11 +124,35 @@ export default function AccountSecurity({ user, client, t }) {
             <p style={{ fontSize: '13px', color: t.text, fontWeight: 500 }}>{providerLabel}</p>
             {isSocialLogin && (
               <p style={{ fontSize: '11px', color: t.muted, marginTop: '2px' }}>
-                Zalogowano przez konto społecznościowe — hasło zarządzane przez dostawcę.
+                Logowanie przez Google — hasło zarządza Google. Hasła do logowania e-mailem nie ustawiono.
               </p>
             )}
           </div>
         </div>
+
+        {isSocialLogin && (
+          <div className="mt-4 pt-4" style={{ borderTop: `0.5px solid ${t.border}` }}>
+            {resetSent ? (
+              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: '#16a34a', letterSpacing: '0.08em' }}>
+                ✓ WYSŁANO LINK DO USTAWIENIA HASŁA NA {user?.email}
+              </p>
+            ) : (
+              <>
+                <p style={{ fontSize: '11px', color: t.muted, marginBottom: '8px' }}>
+                  Chcesz dodatkowo logować się e-mailem i hasłem? Wyślemy link do ustawienia hasła.
+                </p>
+                <button
+                  onClick={handleSetPassword}
+                  disabled={resetBusy}
+                  style={{ background: 'none', border: 'none', cursor: resetBusy ? 'wait' : 'pointer', color: t.fuchsia, fontFamily: 'var(--font-mono)', fontSize: '9px', letterSpacing: '0.1em', textTransform: 'uppercase', padding: 0 }}
+                >
+                  {resetBusy ? 'WYSYŁANIE...' : 'USTAW HASŁO PRZEZ E-MAIL'}
+                </button>
+              </>
+            )}
+            {error && <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--brand)', marginTop: '8px' }}>✗ {error}</p>}
+          </div>
+        )}
       </div>
 
       {/* Password change — only in edit mode, email/password users */}

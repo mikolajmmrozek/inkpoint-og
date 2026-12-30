@@ -139,7 +139,17 @@ export default function ClientPanel() {
 
     // Load client record
     base44.entities.Client.filter({ email: user.email })
-      .then(clients => { if (clients.length > 0) setClient(clients[0]); })
+      .then(clients => {
+        if (clients.length === 0) return;
+        const found = clients[0];
+        // Metoda logowania: klienci studia logują się Google'em. Uzupełniamy brakującą
+        // wartość, żeby panel pokazywał Google, a nie „e-mail i hasło".
+        if (!found.auth_provider) {
+          found.auth_provider = 'google';
+          base44.entities.Client.update(found.id, { auth_provider: 'google' }).catch(() => null);
+        }
+        setClient(found);
+      })
       .catch(() => {})
       .finally(() => setLoadingClient(false));
 
