@@ -69,12 +69,20 @@ export default function SettlementProducts({ value = [], onChange, t }) {
   const [scanError, setScanError] = useState('');
 
   useEffect(() => {
-    base44.entities.ShopProduct.filter({ is_active: true }, 'order', 300)
+    // Wszystkie produkty — także ukryte w sklepie. Sprzedaż prowadzi personel studia,
+    // więc ukryty produkt ze stanem magazynowym też można sprzedać.
+    base44.entities.ShopProduct.filter({}, 'order', 300)
       .then(setProducts)
       .catch(() => setProducts([]));
   }, []);
 
-  const categories = [...new Set(products.map((p) => (p.category_name || '').trim()).filter(Boolean))];
+  // Produkt ukryty w sklepie jest do sprzedaży tylko wtedy, gdy ma stan magazynowy.
+  const hasStock = (p) => !!p.unlimited_stock
+    || (p.variants || []).some((v) => Number(v.stock || 0) > 0)
+    || Number(p.stock || 0) > 0;
+  const sellable = products.filter((p) => p.is_active !== false || hasStock(p));
+
+  const categories = [...new Set(sellable.map((p) => (p.category_name || '').trim()).filter(Boolean))];
 
   const add = (product, variantKey) => {
     const variants = product.variants || [];
@@ -124,7 +132,7 @@ export default function SettlementProducts({ value = [], onChange, t }) {
     setScanning(false);
     const code = normalizeSku(raw);
     if (!code) return;
-    const product = products.find((p) => normalizeSku(p.sku) === code || (p.variants || []).some((v) => normalizeSku(v.sku) === code));
+    const product = sellable.find((p) => normalizeSku(p.sku) === code || (p.variants || []).some((v) => normalizeSku(v.sku) === code));
     if (!product) { setScanError(`Nie znaleziono produktu o SKU ${code}`); return; }
     const variant = (product.variants || []).find((v) => normalizeSku(v.sku) === code);
     setScanError('');
@@ -132,7 +140,7 @@ export default function SettlementProducts({ value = [], onChange, t }) {
   };
 
   const q = query.trim().toLowerCase();
-  const matches = products
+  const matches = sellable
     .filter((p) => !category || (p.category_name || '') === category)
     .filter((p) => !q
       || p.name.toLowerCase().includes(q)
@@ -203,6 +211,9 @@ export default function SettlementProducts({ value = [], onChange, t }) {
                   <span style={{ fontSize: '12px', color: t.text }}>
                     {p.name}
                     {p.sku ? <span style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, marginLeft: '6px' }}>{p.sku}</span> : null}
+                    {p.is_active === false && (
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', marginLeft: '6px', letterSpacing: '0.08em', textTransform: 'uppercase' }}>ukryty</span>
+                    )}
                   </span>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: t.muted }}>{money(p.price)} · stan {p.unlimited_stock ? '∞' : (p.stock ?? 0)}</span>
                 </button>
