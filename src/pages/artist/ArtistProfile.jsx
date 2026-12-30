@@ -79,7 +79,7 @@ export default function ArtistProfile() {
     <div>
       {/* Tabs */}
       <div className="flex mb-6" style={{ borderBottom: `0.5px solid ${t.cardBorder}` }}>
-        {[['profile', 'Profil'], ['schedule', 'Mój Grafik'], ['tiles', 'Kafle pulpitu']].map(([key, lbl]) => (
+        {[['profile', 'Profil'], ['schedule', 'Mój Grafik'], ['tiles', 'Kafle pulpitu'], ['whatsapp', 'WhatsApp']].map(([key, lbl]) => (
           <button key={key} onClick={() => setActiveTab(key)} style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '8px 16px', background: 'transparent', border: 'none', borderBottom: `1.5px solid ${activeTab === key ? 'var(--brand)' : 'transparent'}`, color: activeTab === key ? 'var(--brand)' : t.muted, cursor: 'pointer', marginBottom: '-0.5px' }}>{lbl}</button>
         ))}
       </div>
@@ -98,6 +98,9 @@ export default function ArtistProfile() {
           <PinnedTilesSettings role="artist" userEmail={user?.email} t={{ ...t, border: t.cardBorder }} />
         </div>
       )}
+
+      {/* WhatsApp tab */}
+      {activeTab === 'whatsapp' && <ArtistWhatsAppCard t={t} />}
 
       <div className="space-y-6" style={{ display: activeTab === 'profile' ? 'block' : 'none' }}>
         {/* Photo */}
@@ -173,9 +176,6 @@ export default function ArtistProfile() {
             </div>
           )}
         </div>
-
-        {/* WhatsApp */}
-        <ArtistWhatsAppCard t={t} />
       </div>
     </div>
   );
