@@ -1,7 +1,6 @@
 import { useTheme } from './Dashboard';
 import WhatsAppConnectCard from '@/components/dashboard/whatsapp/WhatsAppConnectCard';
 import WhatsAppFeedList from '@/components/dashboard/whatsapp/WhatsAppFeedList';
-import WhatsAppMonthlyReport from '@/components/dashboard/whatsapp/WhatsAppMonthlyReport';
 
 export default function DashboardWhatsApp() {
   const { theme } = useTheme();
@@ -24,10 +23,7 @@ export default function DashboardWhatsApp() {
         </p>
       </div>
 
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
-        <WhatsAppConnectCard t={t} />
-        <WhatsAppMonthlyReport t={t} />
-      </div>
+      <WhatsAppConnectCard t={t} />
 
       <div style={{ marginTop: '16px' }}>
         <WhatsAppFeedList t={t} />

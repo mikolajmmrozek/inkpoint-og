@@ -10,6 +10,7 @@ import TodaySettlementView from '@/components/dashboard/TodaySettlementView';
 import StatsServicesView from '@/components/dashboard/stats/StatsServicesView';
 import StatsShopView from '@/components/dashboard/stats/StatsShopView';
 import StatsEventsView from '@/components/dashboard/stats/StatsEventsView';
+import MonthlyReportPanel from '@/components/dashboard/stats/MonthlyReportPanel';
 import { eventSummary } from '@/lib/eventFinance';
 import { sessionAmount } from '@/lib/settlement';
 import { PAYMENT_COLORS, PAYMENT_LABELS, sumMethod } from '@/lib/statsPayments';
@@ -657,6 +658,9 @@ export default function DashboardStats() {
                 </div>
               )}
             </div>
+          </div>
+          <div className="mt-8">
+            <MonthlyReportPanel t={t} />
           </div>
         </>
       )}
