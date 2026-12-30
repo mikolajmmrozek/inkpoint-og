@@ -24,13 +24,16 @@ const BOOKING_SENSITIVE_FIELDS = [
 const BOOKING_CREATE_FIELDS = ['session_id', 'gcal_event_id', ...BOOKING_REGULAR_FIELDS, ...BOOKING_SENSITIVE_FIELDS.filter(f => f !== 'status')];
 const BOOKING_UPDATE_FIELDS = [...BOOKING_REGULAR_FIELDS, ...BOOKING_SENSITIVE_FIELDS];
 
+// Własny grafik artysty — wpisy studia (scope='studio') są tylko do odczytu
+const AVAIL_FIELDS = ['type', 'day_of_week', 'date', 'end_date', 'start_time', 'end_time', 'is_available', 'note', 'repeat', 'repeat_until'];
+
 const FILTERS: Record<string, string[]> = {
   Booking: ['session_id', 'client_name', 'client_email', 'client_phone', 'session_date', 'status', 'is_settled', 'health_form_completed'],
   Client: ['email', 'search'],
   HealthForm: ['booking_id', 'client_email', 'is_draft', 'is_read', 'procedure_type', 'form_number'],
   GuardianConsentForm: ['booking_id', 'guardian_name'],
   BookingAuditLog: ['booking_id', 'session_id', 'action', 'actor_type', 'client_name'],
-  ArtistAvailability: ['type', 'day_of_week', 'date', 'end_date', 'is_available'],
+  ArtistAvailability: ['scope', 'type', 'day_of_week', 'date', 'end_date', 'is_available'],
   Service: ['name', 'category', 'is_active'],
   Artist: [],
   CalendarImportDraft: ['status', 'session_date', 'gcal_event_id'],
@@ -148,8 +151,14 @@ export default async function (req: Request): Promise<Response> {
           const res: any = await base44.asServiceRole.entities.BookingAuditLog.filter(query, { sort: rawSort, limit });
           items = (Array.isArray(res) ? res : (res?.items || [])).slice(0, limit);
         } else if (entityName === 'ArtistAvailability') {
-          const res: any = await base44.entities.ArtistAvailability.filter({ artist_id: artistId, ...filters }, { sort: rawSort, limit });
-          items = (Array.isArray(res) ? res : (res?.items || [])).slice(0, limit);
+          // Własne wpisy grafiku ORAZ wpisy studia (obowiązują wszystkich artystów, tylko do odczytu)
+          const own: any = await base44.entities.ArtistAvailability.filter({ artist_id: artistId }, { sort: rawSort, limit: 200 }).catch(() => []);
+          const studio: any = await base44.entities.ArtistAvailability.filter({ scope: 'studio' }, { sort: rawSort, limit: 200 }).catch(() => []);
+          const { scope, ...rest } = filters;
+          items = [...asList(own), ...asList(studio)]
+            .filter((r: any) => Object.keys(rest).every(k => rest[k] === undefined || r[k] === rest[k]))
+            .filter((r: any) => !scope || (scope === 'studio' ? r.scope === 'studio' : r.scope !== 'studio'))
+            .slice(0, limit);
         } else if (entityName === 'Service') {
           const query: any = {};
           if (filters.category) query.category = filters.category;
@@ -244,7 +253,7 @@ export default async function (req: Request): Promise<Response> {
       }
       if (entityName === 'ArtistAvailability') {
         record = await base44.entities.ArtistAvailability.get(body.id).catch(() => null);
-        if (!record || record.artist_id !== artistId) return notFound(entityName);
+        if (!record || (record.artist_id !== artistId && record.scope !== 'studio')) return notFound(entityName);
         return Response.json({ entity: entityName, record });
       }
       if (entityName === 'Service') {
@@ -358,9 +367,70 @@ export default async function (req: Request): Promise<Response> {
       }
     }
 
+    // ── WŁASNY GRAFIK (ArtistAvailability) — create / update / delete ─
+    // Artysta zarządza wyłącznie własnymi wpisami; wpisy studia są tylko do odczytu.
+    if (entityName === 'ArtistAvailability' && (action === 'create' || action === 'update' || action === 'delete')) {
+      if (action !== 'create' && !body.id) return Response.json({ error: 'Brak id wpisu grafiku' }, { status: 400 });
+
+      let current: any = null;
+      if (action !== 'create') {
+        current = await base44.entities.ArtistAvailability.get(body.id).catch(() => null);
+        if (!current || current.artist_id !== artistId || current.scope === 'studio') {
+          return Response.json({ error: 'Wpis grafiku nie istnieje lub należy do studia — możesz zmieniać wyłącznie własne wpisy.' }, { status: 404 });
+        }
+      }
+
+      const dat = action === 'create'
+        ? pick(body.data || {}, AVAIL_FIELDS)
+        : action === 'update'
+          ? { id: body.id, changes: pick(body.changes || {}, AVAIL_FIELDS) }
+          : { id: body.id };
+
+      if (action === 'create') {
+        const missing = ['type', 'is_available'].filter(f => dat[f] === undefined || dat[f] === null || dat[f] === '');
+        if (missing.length > 0) return Response.json({ error: `Brak wymaganych pól: ${missing.join(', ')}` }, { status: 400 });
+      }
+      if (action === 'update' && Object.keys(dat.changes).length === 0) {
+        return Response.json({ error: 'Brak zmian do wykonania' }, { status: 400 });
+      }
+
+      const fx = ['Zmiana grafiku wpływa na terminy dostępne dla klientów w rezerwacji online.'];
+      if (action === 'delete') fx.push('Usunięcie wpisu jest nieodwracalne — ten dzień wróci do stałego grafiku.');
+
+      if (!body.confirm_token) {
+        const confirm_token = await signToken(user.id, action, 'ArtistAvailability', dat, 'artist-gatekeeper-confirm');
+        return Response.json({
+          status: 'awaiting_confirmation', entity: 'ArtistAvailability', action,
+          current: current ? pick(current, ['id', ...AVAIL_FIELDS]) : null,
+          proposed: action === 'update' ? dat.changes : action === 'create' ? dat : { id: body.id },
+          sensitive: true,
+          side_effects: fx,
+          confirm_token,
+          expires_in_seconds: TOKEN_TTL_MS / 1000,
+          hint: 'Przedstaw artyście podsumowanie i po uzyskaniu potwierdzenia wywołaj ponownie z identycznymi danymi oraz confirm_token.',
+        });
+      }
+
+      const availTokenOk = await verifyToken(body.confirm_token, user.id, action, 'ArtistAvailability', dat, 'artist-gatekeeper-confirm');
+      if (!availTokenOk) {
+        return Response.json({ error: 'Token potwierdzenia nieprawidłowy lub wygasł (max 15 min). Wygeneruj nową propozycję bez confirm_token, uzyskaj potwierdzenie artysty i wykonaj ponownie.' }, { status: 400 });
+      }
+
+      if (action === 'delete') {
+        await base44.entities.ArtistAvailability.delete(body.id);
+        return Response.json({ status: 'executed', entity: 'ArtistAvailability', action, deleted: pick(current, ['id', ...AVAIL_FIELDS]) });
+      }
+      if (action === 'create') {
+        const created = await base44.entities.ArtistAvailability.create({ ...dat, artist_id: artistId, scope: 'artist' });
+        return Response.json({ status: 'executed', entity: 'ArtistAvailability', action, record: created });
+      }
+      const updated = await base44.entities.ArtistAvailability.update(body.id, { ...dat.changes, artist_id: artistId, scope: 'artist' });
+      return Response.json({ status: 'executed', entity: 'ArtistAvailability', action, record: updated });
+    }
+
     // ── USUWANIE — trwale zablokowane dla asystenta artysty ──────────
     if (action === 'delete') {
-      return Response.json({ error: 'Usunięcie sesji jest trwale zablokowane dla asystenta artysty. Zamiast tego możesz (po potwierdzeniu) anulować sesję zmieniając status.' }, { status: 400 });
+      return Response.json({ error: 'Usuwanie jest zablokowane — możesz usuwać wyłącznie własne wpisy grafiku (entity="ArtistAvailability"). Sesję możesz (po potwierdzeniu) anulować, zmieniając status.' }, { status: 400 });
     }
 
     // ── TWORZENIE SESJI (Booking) — dwuetapowo, ZAWSZE wymaga potwierdzenia ──
@@ -544,7 +614,7 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ status: 'executed', entity: 'Booking', action, record: updated });
     }
 
-    return Response.json({ error: `Nieznana akcja: "${action}". Dostępne: search, get, create, update.` }, { status: 400 });
+    return Response.json({ error: `Nieznana akcja: "${action}". Dostępne: search, get, sale, create, update, delete (delete tylko dla własnych wpisów ArtistAvailability).` }, { status: 400 });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

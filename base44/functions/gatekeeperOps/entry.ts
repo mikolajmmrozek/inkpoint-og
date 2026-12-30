@@ -20,8 +20,8 @@ const ENTITIES = {
   Booking: {
     ops: { read: true, create: true, update: true, delete: true },
     required: ['client_name', 'session_date'], // client_email opcjonalny — nie każdy klient ma e-mail
-    fields: ['session_id', 'service_id', 'service_name', 'client_name', 'client_email', 'client_phone', 'artist_id', 'artist_name', 'session_date', 'session_time', 'session_end_time', 'session_duration', 'tattoo_description', 'tattoo_placement', 'reference_images', 'estimated_price', 'deposit_paid', 'deposit_amount', 'final_amount', 'payment_breakdown', 'is_settled', 'status', 'health_form_completed', 'notes', 'admin_notes', 'source', 'gcal_event_id', 'last_editor', 'form_reminder_hidden'],
-    filter: ['session_id', 'client_name', 'client_email', 'client_phone', 'artist_id', 'artist_name', 'session_date', 'status', 'is_settled', 'health_form_completed'],
+    fields: ['session_id', 'service_id', 'service_name', 'client_name', 'client_email', 'client_phone', 'artist_id', 'artist_name', 'session_date', 'session_time', 'session_end_time', 'session_duration', 'tattoo_description', 'tattoo_placement', 'reference_images', 'preferred_budget', 'estimated_price', 'deposit_paid', 'deposit_amount', 'final_amount', 'payment_breakdown', 'additional_services', 'products_total', 'services_total', 'is_settled', 'status', 'health_form_completed', 'notes', 'admin_notes', 'source', 'gcal_event_id', 'last_editor', 'form_reminder_hidden'],
+    filter: ['session_id', 'client_name', 'client_email', 'client_phone', 'artist_id', 'artist_name', 'session_date', 'status', 'is_settled', 'health_form_completed', 'is_shop_sale', 'no_show'],
     sensitive: ['deposit_amount', 'final_amount', 'payment_breakdown', 'is_settled', 'status'],
   },
   Client: {
@@ -54,10 +54,11 @@ const ENTITIES = {
     sensitive: ['value', 'balance', 'status', 'revoked', 'grace_value'],
   },
   ArtistAvailability: {
+    // Grafik artystów oraz wpisy studia (scope='studio') obowiązujące wszystkich artystów
     ops: { read: true, create: true, update: true, delete: true },
     required: ['artist_id', 'type', 'is_available'],
-    fields: ['artist_id', 'type', 'day_of_week', 'date', 'end_date', 'start_time', 'end_time', 'is_available', 'note', 'repeat', 'repeat_until'],
-    filter: ['artist_id', 'type', 'day_of_week', 'date', 'end_date', 'is_available'],
+    fields: ['artist_id', 'scope', 'type', 'day_of_week', 'date', 'end_date', 'start_time', 'end_time', 'is_available', 'note', 'repeat', 'repeat_until'],
+    filter: ['artist_id', 'scope', 'type', 'day_of_week', 'date', 'end_date', 'is_available'],
     sensitive: [],
   },
   SiteSettings: {
@@ -251,7 +252,76 @@ const ENTITIES = {
     filter: ['event_id', 'session_id', 'session_date', 'email', 'user_email', 'client_name', 'status'],
     sensitive: ['status', 'confirmed_at', 'confirmed_by_name'],
   },
+  EventCategory: {
+    // Kategorie ofert (warsztaty, wydarzenia) — kolejność i widoczność
+    ops: { read: true, create: true, update: true, delete: true },
+    required: ['name'],
+    fields: ['name', 'slug', 'description', 'order', 'is_active'],
+    filter: ['name', 'slug', 'is_active'],
+    sensitive: [],
+  },
+  EventSettings: {
+    // Ustawienia ofert: zapisy online i teksty sekcji ofert na stronie głównej
+    ops: NO_DELETE,
+    required: ['key'],
+    fields: ['key', 'booking_enabled', 'home_events_label', 'home_events_heading', 'home_events_text'],
+    filter: ['key'],
+    sensitive: ['booking_enabled'],
+  },
+  ShopCollection: {
+    // Kolekcje produktów sklepu
+    ops: { read: true, create: true, update: true, delete: true },
+    required: ['name'],
+    fields: ['name', 'slug', 'description', 'image_url', 'product_ids', 'order', 'is_active'],
+    filter: ['name', 'slug', 'is_active'],
+    sensitive: [],
+  },
+  ShippingForm: {
+    // Formy wysyłki — koszt, gratis od, czas dostawy, warianty zagraniczne
+    ops: { read: true, create: true, update: true, delete: true },
+    required: ['name'],
+    fields: ['name', 'info', 'delivery_time', 'cost', 'free_from', 'international', 'international_variants', 'order', 'is_active'],
+    filter: ['name', 'is_active', 'international'],
+    sensitive: ['cost', 'free_from', 'international_variants'],
+  },
+  ShopPiercingOption: {
+    // Słowniki filtrów sklepu: miejsca i rodzaje przekłucia, rodzaje ubrania
+    ops: { read: true, create: true, update: true, delete: true },
+    required: ['kind', 'name'],
+    fields: ['filter_group', 'kind', 'name', 'order', 'is_active'],
+    filter: ['filter_group', 'kind', 'name', 'is_active'],
+    sensitive: [],
+  },
+  BookingFieldConfig: {
+    // Widoczność i obowiązkowość pól formularza rezerwacji per kategoria usług
+    ops: { read: true, create: true, update: true },
+    required: ['category'],
+    fields: ['category', 'fields'],
+    filter: ['category'],
+    sensitive: [],
+  },
+  ShopOrder: {
+    // Zamówienia sklepu — odczyt i obsługa statusu; anulowanie idzie normalnym procesem
+    ops: { read: true, update: true },
+    required: [],
+    fields: ['status', 'payment_status', 'admin_note'],
+    filter: ['order_number', 'user_email', 'client_name', 'status', 'payment_status'],
+    sensitive: ['status', 'payment_status'],
+  },
+  ShopReturn: {
+    // Zwroty i reklamacje sklepu — decyzja i notatka administratora
+    ops: { read: true, update: true },
+    required: [],
+    fields: ['status', 'admin_note', 'resolution'],
+    filter: ['order_id', 'order_number', 'user_email', 'client_name', 'status', 'kind'],
+    sensitive: ['status'],
+  },
 };
+
+// Pola spoza białej listy encji (pola systemowe są zawsze dozwolone)
+function unknownKeys(obj: any, allowed: string[]) {
+  return Object.keys(obj || {}).filter(k => !allowed.includes(k) && !builtinFields.includes(k));
+}
 
 function pickSummary(record, cfg) {
   // Skrócony podsumowujący widok rekordu (bez długich treści)
@@ -634,6 +704,15 @@ export default async function (req: Request): Promise<Response> {
       if (!body.id) return Response.json({ error: 'Brak id rekordu' }, { status: 400 });
     }
 
+    // Grafik: scope='studio' to wpis studia obowiązujący wszystkich artystów (artist_id='studio')
+    if (entityName === 'ArtistAvailability') {
+      const target = action === 'create' ? dat : action === 'update' ? dat.changes : null;
+      if (target && target.scope === 'studio') target.artist_id = 'studio';
+      if (action === 'create' && !dat.artist_id && dat.scope !== 'studio') {
+        return Response.json({ error: 'Podaj artist_id (wpis jednego artysty) albo scope="studio" (dzień wolny/dyspozycja dla wszystkich artystów).' }, { status: 400 });
+      }
+    }
+
     // walidacja białych list (przed propozycją i przed wykonaniem)
     if (action === 'create') {
       const bad = unknownKeys(dat, cfg.fields);
@@ -779,7 +858,23 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ status: 'executed', entity: entityName, action, ...results, process: 'managePromotion' });
     }
 
+    // Zamówienia sklepu: anulowanie idzie normalnym procesem (przywraca stan magazynowy i voucher)
+    if (entityName === 'ShopOrder' && dat.changes.status === 'cancelled') {
+      const inv = await base44.functions.invoke('manageShopOrder', {
+        action: 'cancel', order_id: body.id, note: dat.changes.admin_note || 'Anulowane przez Gatekeepera',
+      });
+      return Response.json({ status: 'executed', entity: entityName, action, order: inv.data?.order || inv.data, process: 'manageShopOrder' });
+    }
+
     const changes = pick(dat.changes, cfg.fields);
+    // Zmiana statusu zamówienia zapisuje wpis w historii statusów (jak w panelu)
+    if (entityName === 'ShopOrder' && changes.status) {
+      const order: any = await ent.get(body.id);
+      changes.status_history = [...(order?.status_history || []), {
+        date: new Date().toISOString(), status: changes.status,
+        note: changes.admin_note || '', by: user.full_name || user.email || '',
+      }];
+    }
     if (entityName === 'Booking') {
       // rozliczenie sesji — normalny proces z panelu: automatyczne metadane rozliczającego
       if (changes.is_settled === true) {
@@ -840,8 +935,21 @@ function sideEffectsFor(entityName, action, dat) {
     }
     if (changed.includes('status')) fx.push('Zmiana statusu (zwłaszcza anulowanie) ma skutki dla klienta i kalendarza.');
     if (changed.some(f => ['deposit_amount', 'final_amount', 'payment_breakdown', 'is_settled'].includes(f))) fx.push('Rozliczenie sesji (is_settled=true) zapisze automatycznie osobę i datę rozliczenia.');
+    if (changed.includes('additional_services')) fx.push('Usługi dodatkowe wchodzą do statystyk usług i do rozliczenia sesji — nie tworzą nowej rezerwacji ani nowego terminu w kalendarzu. Ceny wpisz zgodnie z cennikiem.');
     return fx;
   }
+  if (entityName === 'ArtistAvailability') {
+    const target = action === 'update' ? (dat.changes || {}) : (dat || {});
+    if (target.scope === 'studio' || action === 'delete') {
+      return ['Wpis studia obowiązuje WSZYSTKICH artystów i jest widoczny w ich grafikach jako dzień wolny lub dyspozycja (bez możliwości edycji).'];
+    }
+    return ['Zmiana grafiku artysty wpływa na terminy dostępne dla klientów w rezerwacji online.'];
+  }
+  if (entityName === 'ShopOrder') return ['Status zamówienia widzi klient w swoim panelu. Anulowanie przywraca stan magazynowy i voucher oraz zapisuje historię statusów.'];
+  if (entityName === 'ShopReturn') return ['Decyzja o zwrocie/reklamacji jest widoczna dla klienta w jego panelu zamówień.'];
+  if (entityName === 'ShippingForm') return ['Zmiana formy wysyłki wpływa na koszt i czas dostawy produktów, które ją mają przypisaną.'];
+  if (entityName === 'EventSettings' && action === 'update' && dat.changes && dat.changes.booking_enabled !== undefined) return ['Wyłączenie zapisów (booking_enabled=false) blokuje przycisk zapisu na wszystkich ofertach online.'];
+  if (entityName === 'BookingFieldConfig') return ['Zmiana pól formularza rezerwacji dotyczy wszystkich usług tej kategorii — wpływa na to, czego klient musi udzielić przy rezerwacji.'];
   if (entityName === 'Promotion') {
     if (action === 'create') return ['Voucher/zniżka powstaje przez normalny proces: unikalny kod, kod QR (voucher), opcjonalny e-mail do klienta.'];
     if (action === 'update') return ['Zmiany przechodzą przez normalny proces vouchera (salda, statusy, grace).'];
