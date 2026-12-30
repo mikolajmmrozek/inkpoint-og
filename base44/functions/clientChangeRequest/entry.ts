@@ -55,7 +55,8 @@ export default async function(req: Request): Promise<Response> {
           // Suppress the generic "Aktualizacja rezerwacji" email — the dedicated
           // change-request email handles notification for this path.
           last_editor: 'change_request',
-          // status stays confirmed
+          // A pending booking becomes confirmed once the client accepts the studio's time.
+          ...(booking.status === 'pending' ? { status: 'confirmed' } : {}),
         });
 
         await base44.asServiceRole.entities.ChangeRequest.update(requestId, {

@@ -116,7 +116,7 @@ export default function SessionCard({ booking, theme = 'dark', priceLabel, onCha
         <button onClick={() => onPreview(booking)} className="flex items-center gap-2" style={{ ...actionBtn, border: `0.5px solid ${t.border}`, color: t.text }}>
           <Eye size={11} /> PODGLĄD I ZDJĘCIA
         </button>
-        {showActions && !isCancelled && !isPast && booking.status === 'confirmed' && openChangeRequest && (
+        {showActions && !isCancelled && !isPast && openChangeRequest && (booking.status === 'confirmed' || openChangeRequest.status === 'studio_proposed') && (
           <div className="flex items-center gap-2" style={{ ...actionBtn, border: `0.5px solid ${t.fuchsia}`, color: t.fuchsia, cursor: 'default', background: 'rgb(var(--brand-rgb) /0.05)' }}>
             <Hourglass size={11} />
             {openChangeRequest.status === 'studio_proposed'

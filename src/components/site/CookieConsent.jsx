@@ -85,10 +85,10 @@ export default function CookieConsent() {
             </button>
 
             <div className="flex gap-2">
-              <button type="button" onClick={() => choose('granted')} className="btn-oxblood flex-1" style={{ padding: '10px 8px', fontSize: '9px' }}>
+              <button type="button" onClick={() => choose('granted')} className="btn-oxblood flex-1" style={{ padding: '10px 8px', fontSize: '9px', borderRadius: '9999px' }}>
                 AKCEPTUJĘ
               </button>
-              <button type="button" onClick={() => choose('denied')} className="btn-ghost-parchment flex-1" style={{ padding: '9px 8px', fontSize: '9px' }}>
+              <button type="button" onClick={() => choose('denied')} className="btn-ghost-parchment flex-1" style={{ padding: '9px 8px', fontSize: '9px', borderRadius: '9999px' }}>
                 ODRZUCAM
               </button>
             </div>

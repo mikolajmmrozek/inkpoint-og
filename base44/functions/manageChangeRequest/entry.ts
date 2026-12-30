@@ -103,7 +103,7 @@ export default async function(req: Request): Promise<Response> {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    if (action !== 'reject' && action !== 'accept_requested' && action !== 'propose_alternative') {
+    if (!['reject', 'accept_requested', 'propose_alternative', 'propose_for_booking'].includes(action)) {
       return Response.json({ error: 'Nieznana akcja' }, { status: 400 });
     }
 
@@ -112,6 +112,75 @@ export default async function(req: Request): Promise<Response> {
       // Artists may also act on change requests for their bookings — allow if they own the booking's artist.
       // For simplicity and per PRD, restrict to admins.
       return Response.json({ error: 'Brak uprawnień — wymagany administrator' }, { status: 403 });
+    }
+
+    // ── PROPOSE_FOR_BOOKING — studio proposes a new time for a booking that
+    //    has no open change request yet (e.g. a pending online booking).
+    if (action === 'propose_for_booking') {
+      const bookingId = body.booking_id;
+      const propDate = body.studio_proposed_date;
+      const propTime = body.studio_proposed_time;
+      const studioNote = body.studio_note || '';
+      if (!bookingId || !propDate || !propTime) {
+        return Response.json({ error: 'Brak wymaganych pól (booking_id, studio_proposed_date, studio_proposed_time)' }, { status: 400 });
+      }
+
+      const booking = await base44.asServiceRole.entities.Booking.filter({ id: bookingId }).then(r => r[0]);
+      if (!booking) return Response.json({ error: 'Rezerwacja nie istnieje' }, { status: 404 });
+      if (booking.status === 'cancelled') {
+        return Response.json({ error: 'Rezerwacja jest anulowana.' }, { status: 400 });
+      }
+
+      // Only one open request/proposal per booking.
+      const existing = await base44.asServiceRole.entities.ChangeRequest.filter({ booking_id: bookingId }, '-created_date', 10);
+      if (existing.some(r => r.status === 'pending' || r.status === 'studio_proposed')) {
+        return Response.json({ error: 'Istnieje już otwarta propozycja lub prośba dla tej sesji.' }, { status: 409 });
+      }
+
+      const duration = booking.session_duration || 60;
+      const propEndTime = computeEndTime(propTime, duration);
+
+      const created = await base44.asServiceRole.entities.ChangeRequest.create({
+        booking_id: booking.id,
+        session_id: booking.session_id || '',
+        client_name: booking.client_name || '',
+        client_email: booking.client_email || '',
+        artist_id: booking.artist_id || '',
+        artist_name: booking.artist_name || '',
+        original_date: booking.session_date,
+        original_time: booking.session_time || '',
+        original_end_time: booking.session_end_time || '',
+        requested_date: booking.session_date,
+        requested_time: booking.session_time || propTime,
+        requested_end_time: booking.session_end_time || propEndTime,
+        session_duration: duration,
+        studio_proposed_date: propDate,
+        studio_proposed_time: propTime,
+        studio_proposed_end_time: propEndTime,
+        studio_note: studioNote,
+        status: 'studio_proposed',
+      });
+
+      // In-app notification for the client.
+      if (created.client_email) {
+        try {
+          await base44.asServiceRole.entities.Notification.create({
+            target_email: created.client_email,
+            title: 'Studio proponuje inny termin',
+            message: `Studio proponuje termin: ${propDate} ${propTime}. Zaloguj się do panelu klienta, aby potwierdzić lub odrzucić zmianę.`,
+            category: 'booking',
+            link_path: '/panel/sessions',
+            is_read: false,
+            booking_id: booking.id,
+          });
+        } catch (e) { /* non-fatal */ }
+      }
+
+      try {
+        await sendProposalEmail(base44, { cr: created, propDate, propTime, studioNote, fromClientRequest: false });
+      } catch (e) { console.error('Proposal email failed:', e?.message || e); }
+
+      return Response.json({ success: true, status: 'studio_proposed', request_id: created.id });
     }
 
     const requestId = body.request_id;
@@ -234,57 +303,9 @@ export default async function(req: Request): Promise<Response> {
         });
       } catch (e) { /* non-fatal */ }
 
-      // Send email via Gmail with a deep link to the client panel.
-      // The panel shows the studio's proposal with accept/decline actions.
+      // One shared proposal email — same look as the booking emails.
       try {
-        const { accessToken } = await base44.asServiceRole.connectors.getConnection('gmail');
-        const acceptLink = buildAppUrl('/panel/sessions');
-        const firstName = (cr.client_name || '').split(' ')[0] || 'Kliencie';
-
-        const subject = `Studio proponuje nowy termin — ${propDate}`;
-        const textBody = [
-          `Cześć ${firstName},`,
-          ``,
-          `Studio odpowiedziało na Twoją prośbę o zmianę terminu sesji.`,
-          ``,
-          `Pierwotny termin: ${cr.original_date} ${cr.original_time}`,
-          `Prosiłeś o: ${cr.requested_date} ${cr.requested_time}`,
-          `Studio proponuje: ${propDate} ${propTime}${studioNote ? `\n\nNotatka od studia: ${studioNote}` : ''}`,
-          ``,
-          `Pierwotny termin pozostaje potwierdzony, dopóki nie zaakceptujesz propozycji.`,
-          ``,
-          `Zaloguj się do panelu, aby sprawdzić propozycję i potwierdzić lub odrzucić nowy termin:`,
-          `${acceptLink}`,
-          ``,
-          `Romans Tattoo`,
-        ].join('\n');
-
-        const htmlBody = `<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#0a0a0a;line-height:1.5;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f4f5;"><tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.06);">
-<tr><td style="background:#FF007F;padding:28px 32px;"><h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;">Studio Proponuje Nowy Termin</h1><p style="margin:6px 0 0 0;color:#ffffff;font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.95;">Romans Tattoo</p></td></tr>
-<tr><td style="padding:28px 32px 8px 32px;"><p style="margin:0 0 16px 0;font-size:15px;">Cześć ${firstName},</p><p style="margin:0 0 16px 0;font-size:15px;">Studio odpowiedziało na Twoją prośbę o zmianę terminu sesji. Poniżej znajdziesz propozycję nowego terminu.</p></td></tr>
-<tr><td style="padding:0 32px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9f9f9;border-radius:8px;padding:18px 20px;">
-<tr><td style="padding:8px 0;font-size:13px;color:#b0b0b0;border-bottom:1px solid #f0f0f0;">Pierwotny termin</td><td align="right" style="padding:8px 0;font-size:13px;color:#0a0a0a;border-bottom:1px solid #f0f0f0;">${cr.original_date} ${cr.original_time}</td></tr>
-<tr><td style="padding:8px 0;font-size:13px;color:#b0b0b0;border-bottom:1px solid #f0f0f0;">Prosiłeś o</td><td align="right" style="padding:8px 0;font-size:13px;color:#0a0a0a;border-bottom:1px solid #f0f0f0;">${cr.requested_date} ${cr.requested_time}</td></tr>
-<tr><td style="padding:8px 0;font-size:13px;font-weight:700;color:#FF007F;">Studio proponuje</td><td align="right" style="padding:8px 0;font-size:13px;font-weight:700;color:#FF007F;">${propDate} ${propTime}</td></tr>
-</table>
-</td></tr>
-${studioNote ? `<tr><td style="padding:16px 32px 0 32px;"><p style="margin:0;font-size:13px;color:#0a0a0a;"><strong>Notatka od studia:</strong> ${studioNote}</p></td></tr>` : ''}
-<tr><td style="padding:16px 32px 8px 32px;"><p style="margin:0;font-size:13px;color:#666;">Pierwotny termin pozostaje potwierdzony, dopóki nie zaakceptujesz propozycji.</p></td></tr>
-<tr><td style="padding:16px 32px 8px 32px;"><a href="${acceptLink}" style="display:inline-block;background:#FF007F;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:8px;text-transform:uppercase;letter-spacing:0.06em;">POTWIERDŹ TERMIN</a></td></tr>
-<tr><td style="padding:0 32px 8px 32px;"><p style="margin:0;font-size:12px;color:#666;">Przycisk przeniesie Cię do panelu klienta, gdzie zobaczysz propozycję studia i będziesz mógł ją zaakceptować lub odrzucić.</p></td></tr>
-<tr><td style="padding:0 32px 28px 32px;"><p style="margin:0;color:#b0b0b0;font-size:11px;">Otrzymujesz tę wiadomość, ponieważ studio odpowiedziało na Twoją prośbę o zmianę terminu w Romans Tattoo.</p></td></tr>
-</table></td></tr></table></body></html>`;
-
-        const studioName = await getStudioName(base44);
-        await sendViaGmail(
-          accessToken, studioName, 'tattoo.wolsztyn@gmail.com', cr.client_email,
-          withStudioName(subject, studioName),
-          withStudioName(textBody, studioName),
-          withStudioName(htmlBody, studioName),
-        );
+        await sendProposalEmail(base44, { cr, propDate, propTime, studioNote, fromClientRequest: true });
       } catch (e) { console.error('Proposal email failed:', e?.message || e); }
 
       return Response.json({ success: true, status: 'studio_proposed' });
@@ -485,6 +506,80 @@ async function sendChangeRequestEmail(base44: any, opts: {
   </table>
 </body>
 </html>`;
+
+  const studioName = await getStudioName(base44);
+  await sendViaGmail(
+    accessToken, studioName, 'tattoo.wolsztyn@gmail.com', cr.client_email,
+    withStudioName(subject, studioName),
+    withStudioName(textBody, studioName),
+    withStudioName(htmlBody, studioName),
+  );
+}
+
+// ── Helper: proposal email (studio proposes a new time to the client) ──
+// Same look as the other booking emails: pink header, detail rows, panel CTA.
+// fromClientRequest = true  → the studio answers the client's change request
+// fromClientRequest = false → the studio proposes a time for a fresh booking
+async function sendProposalEmail(base44: any, opts: {
+  cr: any;
+  propDate: string;
+  propTime: string;
+  studioNote?: string;
+  fromClientRequest?: boolean;
+}) {
+  const { cr, propDate, propTime, studioNote = '', fromClientRequest = true } = opts;
+  if (!cr?.client_email) return;
+
+  const { accessToken } = await base44.asServiceRole.connectors.getConnection('gmail');
+  const panelLink = buildAppUrl('/panel/sessions');
+  const firstName = (cr.client_name || '').split(' ')[0] || 'Kliencie';
+
+  const introText = fromClientRequest
+    ? 'Studio odpowiedziało na Twoją prośbę o zmianę terminu sesji. Poniżej znajdziesz propozycję nowego terminu.'
+    : 'Studio proponuje inny termin Twojej sesji. Sprawdź propozycję w panelu klienta i potwierdź nowy termin albo zostań przy dotychczasowym.';
+
+  const requestedRow = fromClientRequest
+    ? `<tr><td style="padding:8px 0;font-size:13px;color:#b0b0b0;border-bottom:1px solid #f0f0f0;">Prosiłeś o</td><td align="right" style="padding:8px 0;font-size:13px;color:#0a0a0a;border-bottom:1px solid #f0f0f0;">${cr.requested_date} ${cr.requested_time || ''}</td></tr>`
+    : '';
+
+  const subject = fromClientRequest
+    ? `Studio proponuje nowy termin — ${propDate}`
+    : `Propozycja nowego terminu sesji — ${propDate}`;
+
+  const textBody = [
+    `Cześć ${firstName},`,
+    ``,
+    fromClientRequest
+      ? 'Studio odpowiedziało na Twoją prośbę o zmianę terminu sesji.'
+      : 'Studio proponuje inny termin Twojej sesji.',
+    ``,
+    `Dotychczasowy termin: ${cr.original_date} ${cr.original_time || ''}`,
+    ...(fromClientRequest ? [`Prosiłeś o: ${cr.requested_date} ${cr.requested_time || ''}`] : []),
+    `Studio proponuje: ${propDate} ${propTime}${studioNote ? `\n\nNotatka od studia: ${studioNote}` : ''}`,
+    ``,
+    `Zaloguj się do panelu klienta, aby potwierdzić nowy termin lub odrzucić propozycję:`,
+    `${panelLink}`,
+    ``,
+    `Romans Tattoo`,
+  ].join('\n');
+
+  const htmlBody = `<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#0a0a0a;line-height:1.5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f4f5;"><tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.06);">
+<tr><td style="background:#FF007F;padding:28px 32px;"><h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;">Studio Proponuje Nowy Termin</h1><p style="margin:6px 0 0 0;color:#ffffff;font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;opacity:0.95;">Romans Tattoo</p></td></tr>
+<tr><td style="padding:28px 32px 8px 32px;"><p style="margin:0 0 16px 0;font-size:15px;">Cześć ${firstName},</p><p style="margin:0 0 16px 0;font-size:15px;">${introText}</p></td></tr>
+<tr><td style="padding:0 32px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9f9f9;border-radius:8px;padding:18px 20px;">
+<tr><td style="padding:8px 0;font-size:13px;color:#b0b0b0;border-bottom:1px solid #f0f0f0;">Dotychczasowy termin</td><td align="right" style="padding:8px 0;font-size:13px;color:#0a0a0a;border-bottom:1px solid #f0f0f0;">${cr.original_date} ${cr.original_time || ''}</td></tr>
+${requestedRow}
+<tr><td style="padding:8px 0;font-size:13px;font-weight:700;color:#FF007F;">Studio proponuje</td><td align="right" style="padding:8px 0;font-size:13px;font-weight:700;color:#FF007F;">${propDate} ${propTime}</td></tr>
+</table>
+</td></tr>
+${studioNote ? `<tr><td style="padding:16px 32px 0 32px;"><p style="margin:0;font-size:13px;color:#0a0a0a;"><strong>Notatka od studia:</strong> ${studioNote}</p></td></tr>` : ''}
+<tr><td style="padding:16px 32px 8px 32px;"><a href="${panelLink}" style="display:inline-block;background:#FF007F;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:14px 32px;border-radius:8px;text-transform:uppercase;letter-spacing:0.06em;">POTWIERDŹ TERMIN</a></td></tr>
+<tr><td style="padding:0 32px 8px 32px;"><p style="margin:0;font-size:12px;color:#666;">Przycisk przeniesie Cię do panelu klienta, gdzie zobaczysz propozycję studia i będziesz mógł ją zaakceptować lub odrzucić.</p></td></tr>
+<tr><td style="padding:0 32px 28px 32px;"><p style="margin:0;color:#b0b0b0;font-size:11px;">Otrzymujesz tę wiadomość, ponieważ studio zaproponowało nowy termin sesji w Romans Tattoo.</p></td></tr>
+</table></td></tr></table></body></html>`;
 
   const studioName = await getStudioName(base44);
   await sendViaGmail(

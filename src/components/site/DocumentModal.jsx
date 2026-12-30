@@ -93,11 +93,11 @@ export default function DocumentModal({
         </div>
 
         <div className="flex gap-2 p-5 flex-wrap" style={{ borderTop: '0.5px solid hsl(var(--border))', flexShrink: 0 }}>
-          <button type="button" onClick={onBack || onClose} className="btn-oxblood flex items-center gap-2" style={{ padding: '11px 20px' }}>
+          <button type="button" onClick={onBack || onClose} className="btn-oxblood flex items-center gap-2" style={{ padding: '11px 20px', borderRadius: '9999px' }}>
             <ArrowLeft size={12} /> {backLabel}
           </button>
           {!backOnly && (
-            <button type="button" onClick={onClose} className="btn-ghost-parchment">
+            <button type="button" onClick={onClose} className="btn-ghost-parchment" style={{ borderRadius: '9999px' }}>
               ZAMKNIJ
             </button>
           )}
