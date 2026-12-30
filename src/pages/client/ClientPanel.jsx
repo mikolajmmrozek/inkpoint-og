@@ -9,6 +9,7 @@ import NotificationPanel from '@/components/panel/NotificationPanel';
 import SidebarBadge from '@/components/panel/SidebarBadge';
 import { useBadgeCounts } from '@/hooks/useBadgeCounts';
 import useUserPrefs from '@/hooks/useUserPrefs';
+import useClientSections from '@/hooks/useClientSections';
 import { CreateMenuProvider } from '@/components/create/CreateMenuContext';
 
 export const ClientThemeContext = createContext({ theme: 'dark', toggleTheme: () => {} });
@@ -26,7 +27,7 @@ const NAV = [
   { path: '/panel/messages', label: 'Wiadomości', icon: MessageSquare },
 ];
 
-function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleTheme, clientName, userEmail }) {
+function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleTheme, clientName, userEmail, nav }) {
   const location = useLocation();
   const isActive = (nav) => nav.exact ? location.pathname === nav.path : location.pathname.startsWith(nav.path);
   const counts = useBadgeCounts({ role: 'user', userEmail });
@@ -56,13 +57,13 @@ function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleTheme, clientName, 
         </div>
 
         <nav className="flex-1 p-6 space-y-1 overflow-y-auto">
-          {NAV.map(nav => {
-            const Icon = nav.icon;
-            const active = isActive(nav);
+          {nav.map(item => {
+            const Icon = item.icon;
+            const active = isActive(item);
             return (
               <Link
-                key={nav.path}
-                to={nav.path}
+                key={item.path}
+                to={item.path}
                 className="flex items-center gap-3 px-4 py-3 transition-all duration-200"
                 style={{
                   background: active ? 'rgba(var(--brand-rgb),0.08)' : 'transparent',
@@ -73,9 +74,9 @@ function Sidebar({ sidebarOpen, setSidebarOpen, theme, toggleTheme, clientName, 
               >
                 <div style={{ position: 'relative' }}>
                   <Icon size={14} color={active ? 'var(--brand)' : (theme === 'light' ? 'rgba(0,0,0,0.55)' : 'rgba(245,240,235,0.65)')} />
-                  {nav.path === '/panel/messages' && counts.messages > 0 && <SidebarBadge type="count" value={counts.messages} />}
+                  {item.path === '/panel/messages' && counts.messages > 0 && <SidebarBadge type="count" value={counts.messages} />}
                 </div>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{nav.label}</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{item.label}</span>
               </Link>
             );
           })}
@@ -117,6 +118,7 @@ export default function ClientPanel() {
   const [loadingClient, setLoadingClient] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const sections = useClientSections(user?.email);
   // Motyw zapisany na koncie — działa na każdym urządzeniu.
   const { prefs, setPref } = useUserPrefs(user?.email);
   const theme = prefs.clientPanelTheme || localStorage.getItem('clientPanelTheme') || 'dark';
@@ -186,7 +188,20 @@ export default function ClientPanel() {
     <ClientThemeContext.Provider value={{ theme, toggleTheme, client }}>
       <CreateMenuProvider role="user" theme={theme}>
       <div className="min-h-screen flex" data-theme={theme} data-radius-scope style={{ background: bg, color: textColor }}>
-        <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} theme={theme} toggleTheme={toggleTheme} clientName={clientName} userEmail={user.email} />
+        <Sidebar
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
+          theme={theme}
+          toggleTheme={toggleTheme}
+          clientName={clientName}
+          userEmail={user.email}
+          nav={NAV.filter(item => {
+            // Sklep i oferty tylko wtedy, gdy studio je prowadzi albo klient ma tam historię.
+            if (item.path === '/panel/orders' || item.path === '/panel/shop-account') return sections.shop;
+            if (item.path === '/panel/events') return sections.events;
+            return true;
+          })}
+        />
         <div className="flex-1 lg:ml-64 flex flex-col min-h-screen">
           <div className="flex items-center gap-4 px-6 py-4" style={{ borderBottom: `0.5px solid ${border}`, background: topBarBg }}>
             <button onClick={() => setSidebarOpen(true)} className="lg:hidden flex items-center justify-center" style={{ color: mutedColor, background: 'none', border: 'none', cursor: 'pointer', padding: '8px', minWidth: '44px', minHeight: '44px' }}>

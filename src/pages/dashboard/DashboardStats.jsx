@@ -164,6 +164,24 @@ export default function DashboardStats() {
     [totals.revenue, shopTotals.productsRevenue]
   );
 
+  // Zakresy bez danych w wybranym roku się nie pokazują — pojawiają się dopiero,
+  // gdy w studiu faktycznie coś się dzieje (np. pierwsze zamówienie sklepu, pierwsza oferta).
+  const availableScopes = useMemo(() => {
+    const list = [{ id: 'studio', label: 'Całe studio', icon: BarChart2 }];
+    if (totals.sessions > 0 || servicesRevenue > 0) {
+      list.push({ id: 'services', label: 'Usługi', icon: Scissors });
+    }
+    if (shopTotals.ordersCount > 0 || shopTotals.shopRevenue > 0 || shopTotals.productsRevenue > 0) {
+      list.push({ id: 'shop', label: 'Sklep', icon: ShoppingBag });
+    }
+    if (eventsTotals.offers > 0 || eventsTotals.revenue > 0 || eventsTotals.participants > 0) {
+      list.push({ id: 'events', label: 'Oferty', icon: CalendarDays });
+    }
+    return list;
+  }, [totals.sessions, servicesRevenue, shopTotals, eventsTotals]);
+
+  const activeScope = availableScopes.some(s => s.id === scope) ? scope : 'studio';
+
   // Rok do roku: sesje i przychód z samych usług (bieżący rok od 1 stycznia do dziś).
   const yoy = useMemo(() => {
     const bounds = yearBounds(selectedYear);
@@ -324,14 +342,9 @@ export default function DashboardStats() {
 
       {/* Zakres: całe studio / usługi / sklep */}
       <div className="flex flex-wrap gap-2 mb-6">
-        {[
-          { id: 'studio', label: 'Całe studio', icon: BarChart2 },
-          { id: 'services', label: 'Usługi', icon: Scissors },
-          { id: 'shop', label: 'Sklep', icon: ShoppingBag },
-          { id: 'events', label: 'Oferty', icon: CalendarDays },
-        ].map(s => {
+        {availableScopes.map(s => {
           const Icon = s.icon;
-          const active = scope === s.id;
+          const active = activeScope === s.id;
           return (
             <button key={s.id} onClick={() => setScope(s.id)} className="flex items-center gap-2"
               style={{ ...mono, fontSize: '10px', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '9px 16px', border: `0.5px solid ${active ? 'var(--brand)' : t.border}`, color: active ? 'var(--brand)' : t.muted, background: active ? 'rgb(var(--brand-rgb) /0.08)' : 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)' }}>
@@ -376,11 +389,11 @@ export default function DashboardStats() {
         <div className="flex items-center justify-center py-20">
           <div className="w-8 h-px animate-pulse" style={{ background: t.fuchsia }} />
         </div>
-      ) : scope === 'services' ? (
+      ) : activeScope === 'services' ? (
         <StatsServicesView t={t} filtered={filtered} MONTHS_FULL={MONTHS_FULL} selectedYear={selectedYear} bookings={bookings} artistId={selectedArtistId} />
-      ) : scope === 'shop' ? (
+      ) : activeScope === 'shop' ? (
         <StatsShopView t={t} shopOrders={shopOrders} filtered={filtered} shopTotals={shopTotals} selectedYear={selectedYear} />
-      ) : scope === 'events' ? (
+      ) : activeScope === 'events' ? (
         <StatsEventsView t={t} events={events} sessions={eventSessions} bookings={eventBookings} selectedYear={selectedYear} />
       ) : (
         <>
