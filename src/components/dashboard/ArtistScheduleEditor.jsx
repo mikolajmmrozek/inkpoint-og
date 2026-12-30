@@ -4,8 +4,8 @@ import { Plus, Trash2, Edit2, X, RefreshCw, ChevronDown } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pl } from 'date-fns/locale';
 import AvailabilityEditModal from '@/components/dashboard/AvailabilityEditModal';
-import BreaksEditor from '@/components/dashboard/BreaksEditor';
-import { generateDates, exceptionCoversDate, getDayWindow, nextDateStr, weekHours, getStudioRecordForDate, isStudioRecord } from '@/lib/availability';
+import DayBreaks from '@/components/dashboard/DayBreaks';
+import { generateDates, exceptionCoversDate, getDayWindow, nextDateStr, weekHours, getStudioRecordForDate, isStudioRecord, getBreaksForDay } from '@/lib/availability';
 import { Lock } from 'lucide-react';
 
 const DAYS = [
@@ -180,6 +180,7 @@ export default function ArtistScheduleEditor({ artistId, t }) {
   const [showForm, setShowForm] = useState(false);
   const [entry, setEntry] = useState(EMPTY_ENTRY);
   const [viewModal, setViewModal] = useState(null); // { record, dateStr, startInEdit }
+  const [breakDay, setBreakDay] = useState(null); // dzień tygodnia, dla którego dodajemy przerwę
   const theme = t?.bg?.includes('FFF') || t?.bg === '#FFFFFF' ? 'light' : 'dark';
 
   const border = t?.border || '#262626';
@@ -386,37 +387,52 @@ export default function ArtistScheduleEditor({ artistId, t }) {
           {DAYS.map(({ label, value }) => {
             const active = isDayActive(value);
             const rec = getDayEntry(value);
+            const breaksCount = getBreaksForDay(allRecords, artistId, value).length;
             return (
-              <div key={value} className="flex items-center gap-3" style={{ padding: '5px 0', borderBottom: `0.5px solid ${border}18` }}>
-                <button onClick={() => toggleDay(value)} style={{ width: '28px', height: '28px', flexShrink: 0, border: `0.5px solid ${active ? 'var(--brand)' : border}`, background: active ? 'rgb(var(--brand-rgb) /0.1)' : 'transparent', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '9px', color: active ? 'var(--brand)' : muted, borderRadius: 'var(--radius)' }}>
-                  {label}
-                </button>
-                {active && rec ? (
-                  <div className="flex items-center gap-2 flex-1">
-                    <div style={{ width: '90px' }}>
-                      <TimeDropdown value={rec.start_time || '09:00'} onChange={v => updateDayTime(rec, 'start_time', v)} border={border} text={text} muted={muted} />
+              <div key={value} style={{ borderBottom: `0.5px solid ${border}18` }}>
+                <div className="flex items-center gap-3" style={{ padding: '5px 0' }}>
+                  <button onClick={() => toggleDay(value)} style={{ width: '28px', height: '28px', flexShrink: 0, border: `0.5px solid ${active ? 'var(--brand)' : border}`, background: active ? 'rgb(var(--brand-rgb) /0.1)' : 'transparent', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '9px', color: active ? 'var(--brand)' : muted, borderRadius: 'var(--radius)' }}>
+                    {label}
+                  </button>
+                  {active && rec ? (
+                    <div className="flex items-center gap-2 flex-1">
+                      <div style={{ width: '90px' }}>
+                        <TimeDropdown value={rec.start_time || '09:00'} onChange={v => updateDayTime(rec, 'start_time', v)} border={border} text={text} muted={muted} />
+                      </div>
+                      <span style={{ color: muted, fontSize: '11px' }}>–</span>
+                      <div style={{ width: '90px' }}>
+                        <TimeDropdown value={rec.end_time || '18:00'} onChange={v => updateDayTime(rec, 'end_time', v)} border={border} text={text} muted={muted} />
+                      </div>
                     </div>
-                    <span style={{ color: muted, fontSize: '11px' }}>–</span>
-                    <div style={{ width: '90px' }}>
-                      <TimeDropdown value={rec.end_time || '18:00'} onChange={v => updateDayTime(rec, 'end_time', v)} border={border} text={text} muted={muted} />
-                    </div>
-                  </div>
-                ) : (
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: muted, letterSpacing: '0.08em' }}>wolne</span>
+                  ) : (
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: muted, letterSpacing: '0.08em' }}>wolne</span>
+                  )}
+                  {active && (
+                    <button
+                      onClick={() => setBreakDay(breakDay === value ? null : value)}
+                      title="Dodaj przerwę w tym dniu"
+                      style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'var(--font-mono)', fontSize: '7px', letterSpacing: '0.08em', textTransform: 'uppercase', padding: '4px 8px', border: `0.5px solid ${breakDay === value ? 'var(--brand)' : border}`, color: breakDay === value ? 'var(--brand)' : muted, background: breakDay === value ? 'rgb(var(--brand-rgb) /0.08)' : 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)' }}
+                    >
+                      <Plus size={9} /> Przerwa{breaksCount > 0 ? ` (${breaksCount})` : ''}
+                    </button>
+                  )}
+                </div>
+                {active && (
+                  <DayBreaks
+                    day={value}
+                    artistId={artistId}
+                    records={allRecords}
+                    onChanged={reload}
+                    adding={breakDay === value}
+                    onClose={() => setBreakDay(null)}
+                    t={{ border, text, muted, bg: t?.bg }}
+                  />
                 )}
               </div>
             );
           })}
         </div>
       </div>
-
-      {/* ── Przerwy (obiad itp.) ── */}
-      <BreaksEditor
-        artistId={artistId}
-        records={allRecords}
-        onChanged={reload}
-        t={{ border, text, muted, bg: t?.bg }}
-      />
 
       {/* ── Wpisy administratora (tylko podgląd) ── */}
       {studioRecords.length > 0 && (
