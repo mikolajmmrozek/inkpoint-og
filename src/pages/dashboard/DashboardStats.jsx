@@ -441,6 +441,7 @@ export default function DashboardStats() {
                 <YAxis tick={{ fontFamily: 'var(--font-mono)', fontSize: 9, fill: t.muted }} axisLine={false} tickLine={false} width={60} tickFormatter={v => `${v} PLN`} />
                 <Tooltip
                   contentStyle={{ background: theme === 'light' ? '#fff' : '#111', border: `0.5px solid ${t.border}`, fontFamily: 'var(--font-mono)', fontSize: '10px', color: t.text }}
+                  labelFormatter={(label, payload) => `${label} · ${Number(payload?.[0]?.payload?.revenue || 0).toLocaleString('pl-PL')} PLN`}
                   formatter={(v, name) => [`${Number(v).toLocaleString('pl-PL')} PLN`, PAYMENT_LABELS[name] || name]}
                   cursor={{ fill: 'rgb(var(--brand-rgb) /0.05)' }}
                 />
