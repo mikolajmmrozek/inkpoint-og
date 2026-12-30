@@ -1,6 +1,5 @@
 import { useTheme } from './Dashboard';
 import WhatsAppConnectCard from '@/components/dashboard/whatsapp/WhatsAppConnectCard';
-import WhatsAppFeedList from '@/components/dashboard/whatsapp/WhatsAppFeedList';
 
 export default function DashboardWhatsApp() {
   const { theme } = useTheme();
@@ -19,15 +18,11 @@ export default function DashboardWhatsApp() {
           WHATSAPP
         </h1>
         <p style={{ color: t.muted, fontSize: '14px', marginTop: '10px', maxWidth: '620px', lineHeight: 1.6 }}>
-          Powiadomienia panelu i miesięczne podsumowanie studia w jednej rozmowie z Gatekeeperem.
+          Powiadomienia panelu i podsumowanie miesiąca w rozmowie z Gatekeeperem — na Twoją prośbę, bez kolejki pośredniej.
         </p>
       </div>
 
       <WhatsAppConnectCard t={t} />
-
-      <div style={{ marginTop: '16px' }}>
-        <WhatsAppFeedList t={t} />
-      </div>
     </div>
   );
 }

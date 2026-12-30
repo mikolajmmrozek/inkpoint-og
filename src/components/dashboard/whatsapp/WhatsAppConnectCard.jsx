@@ -4,7 +4,7 @@ import { Smartphone, ExternalLink } from 'lucide-react';
 const STEPS = [
   'Kliknij „Połącz WhatsApp” i potwierdź numer telefonu administratora.',
   'W Agents → WhatsApp przypisz numer firmowy do agenta Gatekeeper.',
-  'Napisz do niego „co nowego” — dostaniesz nowe powiadomienia z linkami do akcji.',
+  'Napisz do niego „co nowego” — odczyta nieprzeczytane powiadomienia z panelu i poda linki.',
 ];
 
 export default function WhatsAppConnectCard({ t }) {
@@ -21,7 +21,7 @@ export default function WhatsAppConnectCard({ t }) {
 
       <p style={{ color: t.text, fontSize: '14px', lineHeight: 1.6, marginBottom: '14px' }}>
         Gatekeeper odpowiada na WhatsAppie jak w panelu: czyta dane, proponuje zmiany i czeka na Twoje potwierdzenie.
-        Wiadomości z panelu trafiają do niego w kolejce — pokazuje je, gdy napiszesz „co nowego”.
+        Powiadomienia czyta bezpośrednio z panelu i pokazuje je, gdy o nie poprosisz. Poproś też o podsumowanie miesiąca.
       </p>
 
       <a
