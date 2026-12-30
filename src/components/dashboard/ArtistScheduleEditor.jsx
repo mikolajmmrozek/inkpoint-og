@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Plus, Trash2, Edit2, X, RefreshCw, ChevronDown } from 'lucide-react';
+import { Plus, Trash2, Edit2, X, RefreshCw, ChevronDown, Coffee } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { pl } from 'date-fns/locale';
 import AvailabilityEditModal from '@/components/dashboard/AvailabilityEditModal';
 import DayBreaks from '@/components/dashboard/DayBreaks';
 import TimeDropdown from '@/components/dashboard/TimeDropdown';
-import { generateDates, exceptionCoversDate, getDayWindow, nextDateStr, weekHours, getStudioRecordForDate, isStudioRecord, getBreaksForDay } from '@/lib/availability';
+import { generateDates, exceptionCoversDate, getDayWindow, nextDateStr, weekHours, getStudioRecordForDate, isStudioRecord } from '@/lib/availability';
 import { Lock } from 'lucide-react';
 
 const DAYS = [
@@ -349,7 +349,6 @@ export default function ArtistScheduleEditor({ artistId, t }) {
           {DAYS.map(({ label, value }) => {
             const active = isDayActive(value);
             const rec = getDayEntry(value);
-            const breaksCount = getBreaksForDay(allRecords, artistId, value).length;
             return (
               <div key={value} style={{ borderBottom: `0.5px solid ${border}18` }}>
                 <div className="flex items-center gap-3" style={{ padding: '5px 0', flexWrap: 'wrap', rowGap: '6px' }}>
@@ -373,9 +372,9 @@ export default function ArtistScheduleEditor({ artistId, t }) {
                     <button
                       onClick={() => setBreakDay(breakDay === value ? null : value)}
                       title="Dodaj przerwę w tym dniu"
-                      style={{ marginLeft: 'auto', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.08em', textTransform: 'uppercase', padding: '6px 10px', border: `0.5px solid ${breakDay === value ? 'var(--brand)' : border}`, color: breakDay === value ? 'var(--brand)' : muted, background: breakDay === value ? 'rgb(var(--brand-rgb) /0.08)' : 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)', whiteSpace: 'nowrap' }}
+                      style={{ marginLeft: 'auto', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '2px', padding: '6px 8px', border: `0.5px solid ${breakDay === value ? 'var(--brand)' : border}`, color: breakDay === value ? 'var(--brand)' : muted, background: breakDay === value ? 'rgb(var(--brand-rgb) /0.08)' : 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)', whiteSpace: 'nowrap' }}
                     >
-                      <Plus size={10} /> Przerwa{breaksCount > 0 ? ` (${breaksCount})` : ''}
+                      <Coffee size={11} /><Plus size={9} />
                     </button>
                   )}
                 </div>
