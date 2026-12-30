@@ -47,7 +47,6 @@ const DEFAULTS = {
     about_paragraph_1: 'Romans Tattoo to studio tatuażu i piercingu w Wolsztynie, gdzie precyzja spotyka pasję. Nasi artyści łączą doświadczenie z nieustannym dążeniem do perfekcji, tworząc dzieła dopasowane do każdego klienta.',
     about_paragraph_2: 'Każda sesja zaczyna się od rozmowy. Słuchamy, projektujemy, tworzymy.',
     about_image_url: 'https://images.unsplash.com/photo-1565058379802-bbe93b2f703a?w=800&q=85',
-    about_stats_number: '4+',
     about_stats_text: 'W WOLSZTYNIE',
     studio_start: '',
   },
@@ -303,20 +302,12 @@ export default function DashboardSettings() {
             </div>
           </div>
 
-          {/* Stats */}
-          <div className="grid grid-cols-2 gap-6 mb-8">
-            <div>
-              <label className="block mb-2" style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-                Liczba w badżu (np. 4+)
-              </label>
-              <input {...inp('about_stats_number')} style={{ ...inputStyle, color: t.fuchsia, borderBottomColor: t.border, fontSize: '18px' }} onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'} onBlur={e => e.target.style.borderBottomColor = t.border} />
-            </div>
-            <div>
-              <label className="block mb-2" style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-                Opis badżu (np. W WOLSZTYNIE)
-              </label>
-              <input {...inp('about_stats_text')} style={{ ...inputStyle, color: t.muted, borderBottomColor: t.border }} onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'} onBlur={e => e.target.style.borderBottomColor = t.border} />
-            </div>
+          {/* Opis badżu — liczba lat liczona z daty rozpoczęcia poniżej */}
+          <div className="mb-8">
+            <label className="block mb-2" style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase' }}>
+              Opis badżu (np. W WOLSZTYNIE)
+            </label>
+            <input {...inp('about_stats_text')} style={{ ...inputStyle, color: t.muted, borderBottomColor: t.border }} onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'} onBlur={e => e.target.style.borderBottomColor = t.border} />
           </div>
 
           {/* Staż studia liczony z daty rozpoczęcia */}

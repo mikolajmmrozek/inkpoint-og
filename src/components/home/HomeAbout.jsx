@@ -10,7 +10,7 @@ const DEFAULTS = {
   about_paragraph_1: 'Romans Tattoo to studio tatuażu i piercingu w Wolsztynie, gdzie precyzja spotyka pasję. Nasi artyści łączą doświadczenie z nieustannym dążeniem do perfekcji, tworząc dzieła dopasowane do każdego klienta.',
   about_paragraph_2: 'Każda sesja zaczyna się od rozmowy. Słuchamy, projektujemy, tworzymy.',
   about_image_url: 'https://images.unsplash.com/photo-1565058379802-bbe93b2f703a?w=800&q=85',
-  about_stats_number: '4+',
+  studio_start: '',
   about_stats_text: 'W WOLSZTYNIE',
 };
 
@@ -30,9 +30,7 @@ export default function HomeAbout() {
   const headingLines = data.about_heading.split('\n');
   // Staż studia liczony z daty rozpoczęcia — liczba rośnie sama z każdą rocznicą.
   const studioYears = tenureYears(data.studio_start);
-  const statsNumber = studioYears !== null
-    ? `${studioYears} ${yearsWord(studioYears).toUpperCase()}`
-    : data.about_stats_number;
+  const statsNumber = studioYears !== null ? `${studioYears} ${yearsWord(studioYears).toUpperCase()}` : '';
 
   return (
     <section className="py-16 px-8 md:px-16">
