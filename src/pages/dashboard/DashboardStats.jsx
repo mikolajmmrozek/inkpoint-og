@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useTheme } from './Dashboard';
-import { BarChart, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
 import { TrendingUp, Users, Calendar, DollarSign, BarChart2, Wallet, ChevronLeft, ChevronRight, Scissors, ShoppingBag, CalendarDays } from 'lucide-react';
 import { format, addDays, addWeeks, startOfWeek } from 'date-fns';
 import { pl } from 'date-fns/locale';
@@ -194,7 +194,7 @@ export default function DashboardStats() {
       const voucherSales = vouchers
         .filter(v => v.created_date && String(v.created_date).startsWith(String(selectedYear)) && new Date(v.created_date).getMonth() === mi)
         .reduce((s, v) => s + Number(v.original_value ?? v.value ?? 0), 0);
-      return { name, revenue: cash + card + voucher, cash, card, voucher, voucherSales, sessions: mb.length };
+      return { name, revenue: cash + card + voucher + voucherSales, cash, card, voucher, voucherSales, sessions: mb.length };
     });
   }, [filtered, vouchers, selectedYear]);
 
@@ -430,7 +430,13 @@ export default function DashboardStats() {
               PRZYCHÓD MIESIĘCZNY {selectedYear} {selectedArtistId !== 'all' ? `— ${artistMap[selectedArtistId]?.name}` : '— WSZYSCY ARTYŚCI'}
             </p>
             <ResponsiveContainer width="100%" height={220}>
-              <ComposedChart data={monthlyData} barCategoryGap="30%">
+              <BarChart data={monthlyData} barCategoryGap="30%">
+                <defs>
+                  <pattern id="voucherSalesStripes" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <rect width="6" height="6" fill="rgb(var(--brand-rgb) /0)" />
+                    <line x1="0" y1="0" x2="0" y2="6" stroke={PAYMENT_COLORS.voucher} strokeWidth="2.5" />
+                  </pattern>
+                </defs>
                 <XAxis dataKey="name" tick={{ fontFamily: 'var(--font-mono)', fontSize: 9, fill: t.muted }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontFamily: 'var(--font-mono)', fontSize: 9, fill: t.muted }} axisLine={false} tickLine={false} width={60} tickFormatter={v => `${v} PLN`} />
                 <Tooltip
@@ -442,11 +448,11 @@ export default function DashboardStats() {
                 <Bar dataKey="cash" stackId="a" fill={PAYMENT_COLORS.cash} />
                 <Bar dataKey="card" stackId="a" fill={PAYMENT_COLORS.card} />
                 <Bar dataKey="voucher" stackId="a" fill={PAYMENT_COLORS.voucher} />
-                <Line type="monotone" dataKey="voucherSales" stroke={PAYMENT_COLORS.voucher} strokeWidth={2} strokeDasharray="5 4" dot={false} />
-              </ComposedChart>
+                <Bar dataKey="voucherSales" stackId="a" fill="url(#voucherSalesStripes)" stroke={PAYMENT_COLORS.voucher} strokeWidth={1} />
+              </BarChart>
             </ResponsiveContainer>
             <p style={{ ...mono, fontSize: '8px', color: t.muted, letterSpacing: '0.08em', marginTop: '10px' }}>
-              PRZERYWANA ŻÓŁTA LINIA — VOUCHERY SPRZEDANE W MIESIĄCU (WPŁYW GOTÓWKI, POZA PRZYCHODEM ROZLICZENIA)
+              SŁUPEK = CAŁY OBRÓT MIESIĄCA · PASOWANY ŻÓŁTY SEGMENT = VOUCHERY SPRZEDANE W MIESIĄCU
             </p>
           </div>
 
