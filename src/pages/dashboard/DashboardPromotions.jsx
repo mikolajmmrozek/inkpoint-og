@@ -40,7 +40,6 @@ const EMPTY_FORM = {
   assigned_until: '',
   send_email: false,
   email_to: '',
-  admin_notes: '',
 };
 
 export default function DashboardPromotions() {
@@ -123,7 +122,6 @@ export default function DashboardPromotions() {
       send_email: false,
       email_to: '',
       title: p.title || '',
-      admin_notes: p.admin_notes || '',
     });
     setCreateOpen(true);
   };
@@ -149,7 +147,6 @@ export default function DashboardPromotions() {
           assigned_until: form.type === 'voucher' ? '' : (form.assigned_until ? toISO(form.assigned_until.slice(0, 10)) : ''),
           is_active: form.type === 'discount' ? form.is_active : undefined,
           title: form.title || '',
-          admin_notes: form.admin_notes || '',
         });
         toast({ title: 'Zapisano zmiany' });
       } else {
@@ -168,7 +165,6 @@ export default function DashboardPromotions() {
           send_email: form.send_email,
           email_to: form.send_email ? form.email_to : undefined,
           title: form.title.trim() || undefined,
-          admin_notes: form.admin_notes || undefined,
         });
         if (res?.data?.email?.error) toast({ title: 'Voucher utworzony, ale e-mail nie wysłany', description: res.data.email.error, variant: 'destructive' });
         else toast({ title: form.type === 'voucher' ? 'Voucher utworzony' : 'Kod zniżkowy utworzony' });
@@ -366,9 +362,6 @@ export default function DashboardPromotions() {
                       {copied === p.id ? <Check size={12} color="#16a34a" /> : <Copy size={12} />}
                     </button>
                   </div>
-                  {p.admin_notes && (
-                    <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.04em', marginTop: '4px', lineHeight: 1.4, wordBreak: 'break-word' }}>✎ {p.admin_notes}</p>
-                  )}
                 </div>
                 <div className="col-span-1 md:col-span-2">
                   <p style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--brand)' }}>{valueStr(p)}</p>
@@ -420,7 +413,6 @@ export default function DashboardPromotions() {
                 <div className="space-y-1 mb-3" style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.04em' }}>
                   <p>Zakup: {purchasedStr(p)}</p>
                   <p>Ważny do: {dateStr(p)}</p>
-                  {p.admin_notes && <p style={{ wordBreak: 'break-word' }}>✎ {p.admin_notes}</p>}
                   {p.assigned_client_email && <p>Przypisany: {p.assigned_client_email}</p>}
                   {p.assignment_permanent && <p>Przypisanie: stałe</p>}
                   {p.assigned_until && !p.assignment_permanent && <p>Przypisanie do: {new Date(p.assigned_until).toLocaleDateString('pl-PL')}</p>}
@@ -553,7 +545,7 @@ export default function DashboardPromotions() {
               )}
 
               <div style={{ borderTop: `0.5px solid ${t.border}`, paddingTop: '20px' }}>
-                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '12px' }}>TYTUŁ (TYLKO DLA ADMINÓW)</p>
+                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '12px' }}>ADNOTACJA (TYLKO DLA ADMINÓW)</p>
                 {label('Krótki opis, np. Kasia urodziny — widoczny w panelu i wyszukiwaniu, niewidoczny dla klienta')}
                 <input
                   type="text"
@@ -561,20 +553,6 @@ export default function DashboardPromotions() {
                   onChange={e => set('title', e.target.value)}
                   placeholder="np. Kasia urodziny"
                   style={{ ...inputStyle, color: t.text, borderBottomColor: t.border }}
-                  onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'}
-                  onBlur={e => e.target.style.borderBottomColor = t.border}
-                />
-              </div>
-
-              <div style={{ borderTop: `0.5px solid ${t.border}`, paddingTop: '20px' }}>
-                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '12px' }}>NOTATKI (WEWNĘTRZNE)</p>
-                {label('Notatka dla administratorów — np. kto dla kogo kupił (niewidoczna dla klienta)')}
-                <textarea
-                  value={form.admin_notes || ''}
-                  onChange={e => set('admin_notes', e.target.value)}
-                  rows={2}
-                  placeholder="np. Kasia kupiła dla Marka na urodziny"
-                  style={{ ...inputStyle, color: t.text, borderBottomColor: t.border, resize: 'vertical' }}
                   onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'}
                   onBlur={e => e.target.style.borderBottomColor = t.border}
                 />
