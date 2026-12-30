@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { Trash2, Coffee } from 'lucide-react';
+import { Trash2, Coffee, Check, X } from 'lucide-react';
 import { getBreaksForDay } from '@/lib/availability';
+import TimeDropdown from '@/components/dashboard/TimeDropdown';
 
-const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const MINUTE_OPTIONS = ['00', '15', '30', '45'];
-
-// Przerwy jednego dnia grafiku tygodniowego — wyświetlane pod tym dniem,
-// zawsze chronologicznie; każdy dzień ma własną liczbę przerw.
+// Przerwy jednego dnia grafiku tygodniowego — pod tym dniem, zawsze chronologicznie;
+// każdy dzień ma własną liczbę przerw.
 export default function DayBreaks({ day, artistId, records, onChanged, adding, onClose, t }) {
   const [from, setFrom] = useState('12:00');
   const [to, setTo] = useState('12:30');
@@ -19,35 +17,6 @@ export default function DayBreaks({ day, artistId, records, onChanged, adding, o
   const text = t?.text || '#F5F0EB';
 
   const breaks = getBreaksForDay(records, artistId, day);
-
-  const selectStyle = {
-    background: 'transparent',
-    border: `0.5px solid ${border}`,
-    borderRadius: 'var(--radius)',
-    color: text,
-    padding: '5px 6px',
-    fontFamily: 'var(--font-mono)',
-    fontSize: '9px',
-    letterSpacing: '0.06em',
-    outline: 'none',
-    cursor: 'pointer',
-    colorScheme: t?.bg === '#FFFFFF' ? 'light' : 'dark',
-  };
-
-  const timeSelect = (value, onChange) => {
-    const [h, m] = (value || '12:00').split(':');
-    return (
-      <div className="flex items-center gap-1">
-        <select value={h} onChange={e => onChange(`${e.target.value}:${m}`)} style={selectStyle}>
-          {HOUR_OPTIONS.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <span style={{ color: muted }}>:</span>
-        <select value={MINUTE_OPTIONS.includes(m) ? m : '00'} onChange={e => onChange(`${h}:${e.target.value}`)} style={selectStyle}>
-          {MINUTE_OPTIONS.map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
-      </div>
-    );
-  };
 
   const add = async () => {
     setError('');
@@ -84,42 +53,53 @@ export default function DayBreaks({ day, artistId, records, onChanged, adding, o
   if (!adding && breaks.length === 0) return null;
 
   return (
-    <div style={{ paddingLeft: '40px', paddingBottom: '6px' }}>
+    <div style={{ paddingBottom: '8px' }}>
       {breaks.map(b => (
-        <div key={b.id} className="flex items-center gap-2" style={{ padding: '1px 0' }}>
-          <Coffee size={9} color="var(--brand)" />
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: text, letterSpacing: '0.05em' }}>
+        <div key={b.id} className="flex items-center gap-2" style={{ paddingLeft: '40px', paddingTop: '3px' }}>
+          <Coffee size={10} color="var(--brand)" style={{ flexShrink: 0 }} />
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: text, letterSpacing: '0.06em' }}>
             {b.start_time}–{b.end_time}
           </span>
-          <button onClick={() => remove(b.id)} disabled={busy} title="Usuń przerwę" style={{ background: 'none', border: 'none', cursor: 'pointer', color: muted, padding: 0, display: 'flex' }}>
+          <button
+            onClick={() => remove(b.id)}
+            disabled={busy}
+            title="Usuń przerwę"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: muted, padding: 0, display: 'flex' }}
+          >
             <Trash2 size={10} />
           </button>
         </div>
       ))}
 
       {adding && (
-        <div className="flex flex-wrap items-center gap-2" style={{ marginTop: '5px' }}>
-          {timeSelect(from, setFrom)}
+        <div className="flex flex-wrap items-center gap-2" style={{ paddingTop: '6px' }}>
+          <div style={{ width: '84px' }}>
+            <TimeDropdown value={from} onChange={setFrom} border={border} text={text} />
+          </div>
           <span style={{ color: muted, fontSize: '11px' }}>–</span>
-          {timeSelect(to, setTo)}
+          <div style={{ width: '84px' }}>
+            <TimeDropdown value={to} onChange={setTo} border={border} text={text} />
+          </div>
           <button
             onClick={add}
             disabled={busy}
-            style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '5px 10px', border: `0.5px solid var(--brand)`, color: 'var(--brand)', background: 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)', opacity: busy ? 0.5 : 1 }}
+            title="Dodaj przerwę"
+            style={{ display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '6px 10px', border: `0.5px solid var(--brand)`, color: 'var(--brand)', background: 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)', opacity: busy ? 0.5 : 1, whiteSpace: 'nowrap' }}
           >
-            Dodaj
+            <Check size={10} /> Dodaj
           </button>
           <button
             onClick={onClose}
-            style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '5px 10px', border: `0.5px solid ${border}`, color: muted, background: 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)' }}
+            title="Anuluj"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6px', border: `0.5px solid ${border}`, color: muted, background: 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)' }}
           >
-            Anuluj
+            <X size={11} />
           </button>
         </div>
       )}
 
       {error && (
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', letterSpacing: '0.05em', marginTop: '5px' }}>{error}</p>
+        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: 'var(--brand)', letterSpacing: '0.05em', paddingTop: '5px' }}>{error}</p>
       )}
     </div>
   );

@@ -5,6 +5,7 @@ import { format, parseISO } from 'date-fns';
 import { pl } from 'date-fns/locale';
 import AvailabilityEditModal from '@/components/dashboard/AvailabilityEditModal';
 import DayBreaks from '@/components/dashboard/DayBreaks';
+import TimeDropdown from '@/components/dashboard/TimeDropdown';
 import { generateDates, exceptionCoversDate, getDayWindow, nextDateStr, weekHours, getStudioRecordForDate, isStudioRecord, getBreaksForDay } from '@/lib/availability';
 import { Lock } from 'lucide-react';
 
@@ -27,9 +28,6 @@ const DEFAULT_SCHEDULE = [
 ];
 
 const TODAY = format(new Date(), 'yyyy-MM-dd');
-
-const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const MINUTE_OPTIONS = ['00', '15', '30', '45'];
 
 const EMPTY_ENTRY = {
   kind: 'block',
@@ -77,42 +75,6 @@ function getGroupDates(records) {
 
 // generateDates pochodzi z @/lib/availability (model zakresowy: jednorazowy
 // zakres to JEDEN rekord z end_date — funkcja zwraca daty tylko dla cykli).
-
-// TimeDropdown — godziny i minuty osobno jako natywne selecty
-function TimeDropdown({ value, onChange, border, text }) {
-  const parts = (value || '09:00').split(':');
-  const h = parts[0] || '09';
-  const m = MINUTE_OPTIONS.includes(parts[1]) ? parts[1] : '00';
-  const setH = (newH) => onChange(`${newH}:${m}`);
-  const setM = (newM) => onChange(`${h}:${newM}`);
-
-  const selectStyle = {
-    background: text === '#F5F0EB' ? '#1a1a1a' : '#FFFFFF',
-    border: `0.5px solid ${border}`, borderRadius: 'var(--radius)',
-    color: text,
-    padding: '6px 8px',
-    fontSize: '14px',
-    outline: 'none',
-    fontFamily: 'var(--font-body)',
-    cursor: 'pointer',
-    appearance: 'none',
-    WebkitAppearance: 'none',
-    borderRadius: 0,
-    flex: 1,
-  };
-
-  return (
-    <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-      <select value={h} onChange={e => setH(e.target.value)} style={selectStyle}>
-        {HOUR_OPTIONS.map(hh => <option key={hh} value={hh}>{hh}</option>)}
-      </select>
-      <span style={{ color: text, fontSize: '14px', flexShrink: 0 }}>:</span>
-      <select value={m} onChange={e => setM(e.target.value)} style={selectStyle}>
-        {MINUTE_OPTIONS.map(mm => <option key={mm} value={mm}>{mm}</option>)}
-      </select>
-    </div>
-  );
-}
 
 function ExceptionRow({ group, color, border, muted, text, onView, onEdit, onDelete }) {
   const ex = group.representative;
@@ -390,17 +352,17 @@ export default function ArtistScheduleEditor({ artistId, t }) {
             const breaksCount = getBreaksForDay(allRecords, artistId, value).length;
             return (
               <div key={value} style={{ borderBottom: `0.5px solid ${border}18` }}>
-                <div className="flex items-center gap-3" style={{ padding: '5px 0' }}>
+                <div className="flex items-center gap-3" style={{ padding: '5px 0', flexWrap: 'wrap', rowGap: '6px' }}>
                   <button onClick={() => toggleDay(value)} style={{ width: '28px', height: '28px', flexShrink: 0, border: `0.5px solid ${active ? 'var(--brand)' : border}`, background: active ? 'rgb(var(--brand-rgb) /0.1)' : 'transparent', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '9px', color: active ? 'var(--brand)' : muted, borderRadius: 'var(--radius)' }}>
                     {label}
                   </button>
                   {active && rec ? (
                     <div className="flex items-center gap-2 flex-1">
-                      <div style={{ width: '90px' }}>
+                      <div style={{ width: '84px' }}>
                         <TimeDropdown value={rec.start_time || '09:00'} onChange={v => updateDayTime(rec, 'start_time', v)} border={border} text={text} muted={muted} />
                       </div>
                       <span style={{ color: muted, fontSize: '11px' }}>–</span>
-                      <div style={{ width: '90px' }}>
+                      <div style={{ width: '84px' }}>
                         <TimeDropdown value={rec.end_time || '18:00'} onChange={v => updateDayTime(rec, 'end_time', v)} border={border} text={text} muted={muted} />
                       </div>
                     </div>
@@ -411,9 +373,9 @@ export default function ArtistScheduleEditor({ artistId, t }) {
                     <button
                       onClick={() => setBreakDay(breakDay === value ? null : value)}
                       title="Dodaj przerwę w tym dniu"
-                      style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'var(--font-mono)', fontSize: '7px', letterSpacing: '0.08em', textTransform: 'uppercase', padding: '4px 8px', border: `0.5px solid ${breakDay === value ? 'var(--brand)' : border}`, color: breakDay === value ? 'var(--brand)' : muted, background: breakDay === value ? 'rgb(var(--brand-rgb) /0.08)' : 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)' }}
+                      style={{ marginLeft: 'auto', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'var(--font-mono)', fontSize: '8px', letterSpacing: '0.08em', textTransform: 'uppercase', padding: '6px 10px', border: `0.5px solid ${breakDay === value ? 'var(--brand)' : border}`, color: breakDay === value ? 'var(--brand)' : muted, background: breakDay === value ? 'rgb(var(--brand-rgb) /0.08)' : 'transparent', cursor: 'pointer', borderRadius: 'var(--radius)', whiteSpace: 'nowrap' }}
                     >
-                      <Plus size={9} /> Przerwa{breaksCount > 0 ? ` (${breaksCount})` : ''}
+                      <Plus size={10} /> Przerwa{breaksCount > 0 ? ` (${breaksCount})` : ''}
                     </button>
                   )}
                 </div>
