@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { tenureYears } from '@/lib/tenure';
+import { tenureYears, yearsWord } from '@/lib/tenure';
 
 const DEFAULTS = {
   about_heading: 'Sztuka, która',
@@ -30,7 +30,9 @@ export default function HomeAbout() {
   const headingLines = data.about_heading.split('\n');
   // Staż studia liczony z daty rozpoczęcia — liczba rośnie sama z każdą rocznicą.
   const studioYears = tenureYears(data.studio_start);
-  const statsNumber = studioYears !== null ? `${studioYears}+` : data.about_stats_number;
+  const statsNumber = studioYears !== null
+    ? `${studioYears} ${yearsWord(studioYears).toUpperCase()}`
+    : data.about_stats_number;
 
   return (
     <section className="py-16 px-8 md:px-16">

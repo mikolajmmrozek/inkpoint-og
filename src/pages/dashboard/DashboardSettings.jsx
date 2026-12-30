@@ -8,7 +8,7 @@ import PinnedTilesSettings from '@/components/dashboard/PinnedTilesSettings';
 import StudioDaysOffPanel from '@/components/dashboard/StudioDaysOffPanel';
 import { useAuth } from '@/lib/AuthContext';
 import TenureMonthPicker from '@/components/dashboard/TenureMonthPicker';
-import { tenureYears } from '@/lib/tenure';
+import { tenureYears, yearsWord } from '@/lib/tenure';
 
 const TAB_LABELS = {
   content: 'Zawartość strony',
@@ -332,7 +332,7 @@ export default function DashboardSettings() {
             />
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.08em', marginTop: '8px', textTransform: 'uppercase' }}>
               {form.studio_start
-                ? `W BADŻU NA STRONIE: ${tenureYears(form.studio_start)}+`
+                ? `W BADŻU NA STRONIE: ${tenureYears(form.studio_start)} ${yearsWord(tenureYears(form.studio_start)).toUpperCase()}`
                 : 'BEZ DATY = LICZBA W BADŻU WPISANA RĘCZNIE'}
             </p>
           </div>
