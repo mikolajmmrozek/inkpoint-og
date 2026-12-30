@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { getNotificationEmail } from '@/lib/adminConstants';
+import useUnreadNotifications from '@/hooks/useUnreadNotifications';
 
 /**
  * Centralny hook pobierający liczniki nieprzeczytanych wiadomości,
@@ -11,6 +12,9 @@ import { getNotificationEmail } from '@/lib/adminConstants';
  * @param {string} params.userEmail - e-mail zalogowanego użytkownika
  */
 export function useBadgeCounts({ role, userEmail }) {
+  // Powiadomienia liczy wspólny hook — jeden odczyt dla całego panelu.
+  const unreadNotifications = useUnreadNotifications(userEmail ? getNotificationEmail(role, userEmail) : null);
+
   const [counts, setCounts] = useState({
     messages: 0,
     notifications: 0,
@@ -78,16 +82,6 @@ export function useBadgeCounts({ role, userEmail }) {
         }
       } catch (e) {}
 
-      // Powiadomienia
-      try {
-        const notifs = await base44.entities.Notification.filter(
-          { target_email: getNotificationEmail(role, userEmail), is_read: false },
-          '-created_date',
-          100
-        );
-        results.notifications = notifs.length;
-      } catch (e) {}
-
       // Tylko dla admina
       if (role === 'admin') {
         try {
@@ -144,21 +138,6 @@ export function useBadgeCounts({ role, userEmail }) {
     // Subskrypcje realtime — update counters na żywo bez pełnego reload
     const unsubs = [];
     
-    // Powiadomienia
-    try {
-      unsubs.push(
-        base44.entities.Notification.subscribe((event) => {
-          setCounts(prev => {
-            const unreadCount = event.data.is_read ? -1 : (event.type === 'delete' ? -1 : 1);
-            return {
-              ...prev,
-              notifications: Math.max(0, prev.notifications + unreadCount)
-            };
-          });
-        })
-      );
-    } catch (e) {}
-
     // Wiadomości
     try {
       unsubs.push(
@@ -235,5 +214,5 @@ export function useBadgeCounts({ role, userEmail }) {
     };
   }, [userEmail, role]);
 
-  return counts;
+  return { ...counts, notifications: unreadNotifications };
 }

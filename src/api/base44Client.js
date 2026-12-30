@@ -16,8 +16,8 @@ const client = createClient({
 // --- Ochrona przed limitem zapytań (entity_list: 140 zapytań / 60 s na użytkownika) ---
 // 1. Identyczne odczyty w krótkim oknie czasu korzystają z jednego zapytania zamiast kilku.
 // 2. Odpowiedź 429 jest ponawiana po czasie wskazanym przez serwer, więc użytkownik nie widzi błędu.
-const CACHE_TTL = 3000;
-const MAX_RETRIES = 3;
+const CACHE_TTL = 10000;
+const MAX_RETRIES = 4;
 const READ_METHODS = new Set(['list', 'filter', 'count', 'get', 'aggregate']);
 const WRITE_METHODS = new Set(['create', 'bulkCreate', 'update', 'bulkUpdate', 'updateMany', 'upsert', 'delete', 'deleteMany']);
 
@@ -39,6 +39,24 @@ const isRateLimit = (error) => error?.status === 429 || /rate limit/i.test(error
 const retryDelay = (error) => {
   const match = /retry after (\d+(?:\.\d+)?)s/i.exec(error?.message || '');
   return match ? Math.ceil(Number(match[1]) * 1000) : 1200;
+};
+
+// 3. Bezpiecznik: nie przekraczamy limitu odczytów (140 / 60 s). Nadmiar czeka
+//    w kolejce po kilka sekund, zamiast kończyć się błędem 429 u użytkownika.
+const WINDOW_MS = 60000;
+const MAX_READS_PER_WINDOW = 110;
+const stamps = [];
+
+const waitForSlot = async () => {
+  for (;;) {
+    const now = Date.now();
+    while (stamps.length && now - stamps[0] > WINDOW_MS) stamps.shift();
+    if (stamps.length < MAX_READS_PER_WINDOW) {
+      stamps.push(now);
+      return;
+    }
+    await sleep(Math.max(250, WINDOW_MS - (now - stamps[0]) + 100));
+  }
 };
 
 const withRetry = async (run) => {
@@ -65,17 +83,26 @@ const wrapEntity = (entityName, handler) => new Proxy(handler, {
     const value = Reflect.get(target, prop, receiver);
     if (typeof prop !== 'string' || typeof value !== 'function') return value;
 
+    // Po zdarzeniu realtime unieważniamy zapisane odczyty, żeby odświeżenie
+    // wywołane zdarzeniem zawsze pokazywało aktualne dane.
+    if (prop === 'subscribe') {
+      return (callback) => value.call(target, (event) => {
+        invalidate(entityName);
+        if (typeof callback === 'function') callback(event);
+      });
+    }
+
     if (READ_METHODS.has(prop)) {
       return (...args) => {
         let key = null;
         try { key = `${entityName}.${prop}:${JSON.stringify(args)}`; } catch { key = null; }
-        if (!key) return withRetry(() => value.apply(target, args));
+        if (!key) return withRetry(async () => { await waitForSlot(); return value.apply(target, args); });
 
         const hit = cache.get(key);
         if (hit && Date.now() - hit.at < CACHE_TTL) return Promise.resolve(clone(hit.value));
         if (inflight.has(key)) return inflight.get(key).then(clone);
 
-        const request = withRetry(() => value.apply(target, args))
+        const request = withRetry(async () => { await waitForSlot(); return value.apply(target, args); })
           .then((result) => {
             cache.set(key, { at: Date.now(), value: result });
             inflight.delete(key);

@@ -58,7 +58,6 @@ export default function DashboardHome() {
     Promise.all([
       base44.entities.Booking.list('-created_date', 5000),
       base44.entities.ContactMessage.filter({ is_read: false }),
-      base44.entities.HealthForm.list('-created_date', 10),
       base44.entities.HealthForm.filter({ is_draft: true }, '-created_date', 50),
       base44.entities.Artist.list(),
       base44.entities.HealthForm.list('-created_date', 300),
@@ -74,7 +73,7 @@ export default function DashboardHome() {
       base44.entities.Instruction.list(),
       base44.entities.TermsAndConditions.list(),
       base44.entities.Feedback.list('-created_date', 300),
-    ]).then(([bookings, messages, forms, drafts, artistData, healthForms, changeRequests,
+    ]).then(([bookings, messages, drafts, artistData, healthForms, changeRequests,
       clients, newClients, ordersNew, ordersTotal, formsToReview, formsTotal,
       promosActive, promosUsed, instructions, legalDocs, feedbacks]) => {
       setAllBookings(bookings);
