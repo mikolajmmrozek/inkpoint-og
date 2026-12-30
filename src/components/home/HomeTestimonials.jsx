@@ -1,6 +1,11 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { averageRating, maskName, reviewText } from '@/lib/reviews';
+import AllReviewsModal from '@/components/reviews/AllReviewsModal';
+
+const HOME_LIMIT = 6;
 
 function Stars({ value }) {
   return (
@@ -13,16 +18,21 @@ function Stars({ value }) {
 }
 
 export default function HomeTestimonials() {
+  const [allOpen, setAllOpen] = useState(false);
+
   const { data: feedbacks = [] } = useQuery({
     queryKey: ['publishedFeedback'],
-    queryFn: () => base44.entities.Feedback.filter({ is_published: true }, '-created_date', 12),
+    queryFn: () => base44.entities.Feedback.filter({ is_published: true }, '-created_date', 300),
   });
 
   if (feedbacks.length === 0) return null;
 
+  const average = averageRating(feedbacks);
+  const cards = feedbacks.slice(0, HOME_LIMIT);
+
   return (
     <section className="py-20 px-8 md:px-16">
-      <div className="mb-12 flex items-end justify-between">
+      <div className="mb-12 flex items-end justify-between gap-6 flex-wrap">
         <div>
           <p style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--brand)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '8px' }}>
             CO MÓWIĄ KLIENCI
@@ -31,10 +41,34 @@ export default function HomeTestimonials() {
             Opinie
           </h2>
         </div>
+
+        <div className="flex items-end gap-6 flex-wrap">
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: '3rem', lineHeight: 0.9, color: 'var(--brand)' }}>
+                {average.toFixed(1)}
+              </span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', letterSpacing: '0.1em', color: 'rgb(var(--foreground-rgb) / 0.55)' }}>
+                / 5
+              </span>
+            </div>
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'rgb(var(--foreground-rgb) / 0.55)', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: '6px' }}>
+              {feedbacks.length} {feedbacks.length === 1 ? 'opinia' : 'opinii'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAllOpen(true)}
+            className="btn-ghost-parchment"
+            style={{ fontSize: '10px' }}
+          >
+            WSZYSTKIE OPINIE
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px" style={{ background: 'hsl(var(--border))' }}>
-        {feedbacks.map((fb, i) => (
+        {cards.map((fb, i) => (
           <motion.div
             key={fb.id}
             initial={{ opacity: 0, y: 20 }}
@@ -45,12 +79,12 @@ export default function HomeTestimonials() {
           >
             <Stars value={fb.rating_overall} />
             <p style={{ color: 'rgb(var(--foreground-rgb) / 0.75)', fontSize: '15px', lineHeight: 1.7, fontStyle: 'italic', marginBottom: '20px' }}>
-              "{fb.short_review}"
+              "{reviewText(fb)}"
             </p>
             <div className="flex items-center gap-3">
               <div style={{ width: '24px', height: '1px', background: 'var(--brand)' }} />
               <p style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--brand)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                {fb.client_name}
+                {maskName(fb.client_name)}
               </p>
               {fb.artist_name && (
                 <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'rgb(var(--foreground-rgb) / 0.6)', letterSpacing: '0.08em' }}>
@@ -61,6 +95,8 @@ export default function HomeTestimonials() {
           </motion.div>
         ))}
       </div>
+
+      <AllReviewsModal open={allOpen} onClose={() => setAllOpen(false)} reviews={feedbacks} />
     </section>
   );
 }
