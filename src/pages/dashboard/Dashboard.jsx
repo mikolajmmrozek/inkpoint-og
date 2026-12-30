@@ -158,10 +158,9 @@ export default function Dashboard() {
       if (!user) {
         // Not logged in — redirect to login, then come back to dashboard
         base44.auth.redirectToLogin(window.location.href);
-      } else if (user.role === 'artist') {
-        navigate('/artist');
       } else if (user.role !== 'admin') {
-        // Logged in but not admin — show access denied, don't redirect silently
+        // Każda inna rola trafia do swojego panelu (artysta → /artist, klient → /panel)
+        navigate(user.role === 'artist' ? '/artist' : '/panel', { replace: true });
       }
     }
   }, [user, isLoadingAuth]);
@@ -174,26 +173,11 @@ export default function Dashboard() {
 
   if (!user) return null; // redirecting to login
 
-  // Artysta jest przekierowywany do swojego panelu — pokazujemy neutralny loader,
+  // Każda rola poza adminem jest przekierowywana do właściwego panelu — neutralny loader,
   // żeby przez chwilę nie mignął komunikat o braku uprawnień.
-  if (user.role === 'artist') return (
+  if (user.role !== 'admin') return (
     <div className="h-screen flex items-center justify-center" style={{ background: '#0A0A0A' }}>
       <div className="w-8 h-px animate-pulse" style={{ background: 'var(--brand)' }} />
-    </div>
-  );
-
-  if (user.role !== 'admin') return (
-    <div className="h-screen flex items-center justify-center flex-col gap-6" style={{ background: '#0A0A0A' }}>
-      <div style={{ border: '0.5px solid #262626', padding: '48px', textAlign: 'center', maxWidth: '400px', borderRadius: 'var(--radius)' }}>
-        <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--brand)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '8px' }}>DOSTĘP ZABRONIONY</p>
-        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '2.5rem', fontWeight: 400, color: '#F5F0EB', letterSpacing: '0.04em', marginBottom: '12px' }}>Brak uprawnień</h2>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: '14px', color: 'rgba(245,240,235,0.5)', lineHeight: 1.7, marginBottom: '32px' }}>
-          Twoje konto ({user.email}) nie ma dostępu do panelu administracyjnego. Skontaktuj się z właścicielem studia.
-        </p>
-        <button onClick={() => base44.auth.logout('/')} className="btn-ghost-parchment" style={{ fontSize: '10px' }}>
-          WYLOGUJ SIĘ
-        </button>
-      </div>
     </div>
   );
 

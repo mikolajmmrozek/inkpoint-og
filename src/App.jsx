@@ -79,6 +79,7 @@ import MarketingUnsubscribe from './pages/MarketingUnsubscribe';
 
 import ScrollToTop from './components/ScrollToTop';
 import ContentGate from './components/ContentGate';
+import RoleRedirect from './components/RoleRedirect';
 
 const AuthenticatedApp = () => {
   const { isLoadingPublicSettings, isLoadingAuth, authError, navigateToLogin } = useAuth();
@@ -102,6 +103,7 @@ const AuthenticatedApp = () => {
 
   return (
     <CartProvider>
+    <RoleRedirect />
     <Routes>
       {/* Public routes */}
       <Route path="/" element={<Home />} />

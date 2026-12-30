@@ -39,7 +39,10 @@ const getAppParams = () => {
 		storage.removeItem('base44_access_token');
 		storage.removeItem('token');
 	}
+	// Wracamy właśnie z logowania (token w adresie) — patrz RoleRedirect.
+	const justLoggedIn = !isNode && new URLSearchParams(window.location.search).has('access_token');
 	return {
+		justLoggedIn,
 		appId: getAppParamValue("app_id", { defaultValue: import.meta.env.VITE_BASE44_APP_ID }),
 		token: getAppParamValue("access_token", { removeFromUrl: true }),
 		fromUrl: getAppParamValue("from_url", { defaultValue: window.location.href }),
