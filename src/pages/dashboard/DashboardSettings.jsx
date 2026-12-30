@@ -7,6 +7,8 @@ import SiteContentSettings from '@/components/dashboard/SiteContentSettings';
 import PinnedTilesSettings from '@/components/dashboard/PinnedTilesSettings';
 import StudioDaysOffPanel from '@/components/dashboard/StudioDaysOffPanel';
 import { useAuth } from '@/lib/AuthContext';
+import TenureMonthPicker from '@/components/dashboard/TenureMonthPicker';
+import { tenureYears } from '@/lib/tenure';
 
 const TAB_LABELS = {
   content: 'Zawartość strony',
@@ -47,6 +49,7 @@ const DEFAULTS = {
     about_image_url: 'https://images.unsplash.com/photo-1565058379802-bbe93b2f703a?w=800&q=85',
     about_stats_number: '4+',
     about_stats_text: 'W WOLSZTYNIE',
+    studio_start: '',
   },
   contact: {
     key: 'contact',
@@ -314,6 +317,24 @@ export default function DashboardSettings() {
               </label>
               <input {...inp('about_stats_text')} style={{ ...inputStyle, color: t.muted, borderBottomColor: t.border }} onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'} onBlur={e => e.target.style.borderBottomColor = t.border} />
             </div>
+          </div>
+
+          {/* Staż studia liczony z daty rozpoczęcia */}
+          <div className="mb-8">
+            <label className="block mb-2" style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase' }}>
+              Staż studia — od (miesiąc i rok)
+            </label>
+            <TenureMonthPicker
+              value={form.studio_start || ''}
+              onChange={v => setForm(f => ({ ...f, studio_start: v }))}
+              theme={theme}
+              t={t}
+            />
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.08em', marginTop: '8px', textTransform: 'uppercase' }}>
+              {form.studio_start
+                ? `W BADŻU NA STRONIE: ${tenureYears(form.studio_start)}+`
+                : 'BEZ DATY = LICZBA W BADŻU WPISANA RĘCZNIE'}
+            </p>
           </div>
         </div>
         )}

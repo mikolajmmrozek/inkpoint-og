@@ -9,6 +9,8 @@ import { useTheme } from './Dashboard';
 import { compressImage } from '@/utils/compressImage';
 import { format } from 'date-fns';
 import ArtistScheduleEditor from '@/components/dashboard/ArtistScheduleEditor';
+import TenureMonthPicker from '@/components/dashboard/TenureMonthPicker';
+import { experienceLabel, tenureYears } from '@/lib/tenure';
 
 const inputStyle = {
   background: 'transparent',
@@ -72,7 +74,7 @@ export default function DashboardArtists() {
   useEffect(() => { load(); }, []);
 
   const openNew = () => {
-    setForm({ name: '', slug: '', bio: '', specialty: [], years_experience: '', instagram: '', is_active: true, portfolio_images: [] });
+    setForm({ name: '', slug: '', bio: '', specialty: [], career_start: '', years_experience: '', instagram: '', is_active: true, portfolio_images: [] });
     setEditing('new');
     setActiveTab('profile');
     setCommissionHistory([]);
@@ -152,6 +154,9 @@ export default function DashboardArtists() {
     // Strip built-in fields to avoid payload issues; explicitly preserve portfolio_images
     const { id: _formId, created_date, updated_date, created_by_id, ...editableFields } = form;
     const data = { ...editableFields, specialty: specialtyArr, portfolio_images: form.portfolio_images || [] };
+    // Staż liczony z daty rozpoczęcia — zapisujemy policzone lata, żeby reszta aplikacji miała aktualną liczbę.
+    const tenure = tenureYears(data.career_start);
+    if (tenure !== null) data.years_experience = tenure;
     if (editing === 'new') {
       const created = await base44.entities.Artist.create(data);
       // Zapisz wpis w historii przy tworzeniu
@@ -360,8 +365,11 @@ export default function DashboardArtists() {
                     <input style={{ ...inputStyle, color: t.text, borderBottomColor: t.border }} value={Array.isArray(form.specialty) ? form.specialty.join(', ') : (form.specialty || '')} onChange={e => setForm(f => ({ ...f, specialty: e.target.value }))} onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'} onBlur={e => e.target.style.borderBottomColor = t.border} />
                   </div>
                   <div>
-                    <label className="block mb-2" style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase' }}>Lata doświadczenia</label>
-                    <input type="number" style={{ ...inputStyle, color: t.text, borderBottomColor: t.border }} value={form.years_experience || ''} onChange={e => setForm(f => ({ ...f, years_experience: Number(e.target.value) }))} onFocus={e => e.target.style.borderBottomColor = 'var(--brand)'} onBlur={e => e.target.style.borderBottomColor = t.border} />
+                    <label className="block mb-2" style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.15em', textTransform: 'uppercase' }}>Staż pracy — od (miesiąc i rok)</label>
+                    <TenureMonthPicker value={form.career_start || ''} onChange={v => setForm(f => ({ ...f, career_start: v }))} theme={theme} t={t} />
+                    <p style={{ fontFamily: 'var(--font-mono)', fontSize: '8px', color: t.muted, letterSpacing: '0.08em', marginTop: '8px', textTransform: 'uppercase' }}>
+                      {form.career_start ? `DOŚWIADCZENIE: ${experienceLabel(form.career_start, form.years_experience)}` : 'BEZ DATY = LATA WPISANE RĘCZNIE'}
+                    </p>
                   </div>
                 </div>
 
@@ -625,7 +633,7 @@ export default function DashboardArtists() {
                           <div>
                             <p style={{ color: t.text, fontSize: '14px', fontWeight: 500 }}>{a.name}</p>
                             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: t.muted, letterSpacing: '0.08em', marginTop: '2px' }}>
-                              {(a.specialty || []).join(', ')} · {a.years_experience} {a.years_experience === 1 ? 'rok' : [2,3,4].includes(a.years_experience) ? 'lata' : 'lat'}
+                              {(a.specialty || []).join(', ')}{experienceLabel(a.career_start, a.years_experience) ? ` · ${experienceLabel(a.career_start, a.years_experience)}` : ''}
                             </p>
                           </div>
                         </div>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { tenureYears } from '@/lib/tenure';
 
 const DEFAULTS = {
   about_heading: 'Sztuka, która',
@@ -27,6 +28,9 @@ export default function HomeAbout() {
   }, []);
 
   const headingLines = data.about_heading.split('\n');
+  // Staż studia liczony z daty rozpoczęcia — liczba rośnie sama z każdą rocznicą.
+  const studioYears = tenureYears(data.studio_start);
+  const statsNumber = studioYears !== null ? `${studioYears}+` : data.about_stats_number;
 
   return (
     <section className="py-16 px-8 md:px-16">
@@ -93,7 +97,7 @@ export default function HomeAbout() {
           <div className="absolute -bottom-6 -left-6 w-24 h-24" style={{ border: '0.5px solid var(--brand)', zIndex: -1 }} />
           {/* Stats badge */}
           <div className="absolute top-8 -right-4 bg-obsidian p-6" style={{ background: 'hsl(var(--background))', border: '0.5px solid hsl(var(--border))' }}>
-            <p className="font-display text-4xl font-700" style={{ fontFamily: 'var(--font-display)', fontWeight: 400, color: 'var(--brand)', fontSize: '2.5rem', letterSpacing: '0.05em' }}>{data.about_stats_number}</p>
+            <p className="font-display text-4xl font-700" style={{ fontFamily: 'var(--font-display)', fontWeight: 400, color: 'var(--brand)', fontSize: '2.5rem', letterSpacing: '0.05em' }}>{statsNumber}</p>
             <p className="text-micro mt-1" style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'rgb(var(--foreground-rgb) / 0.7)', letterSpacing: '0.15em' }}>{data.about_stats_text}</p>
           </div>
         </motion.div>

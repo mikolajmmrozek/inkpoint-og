@@ -28,8 +28,13 @@
     "instagram": {
       "type": "string"
     },
+    "career_start": {
+      "type": "string",
+      "description": "Miesi\u0105c i rok rozpocz\u0119cia pracy artysty w formacie YYYY-MM (np. 2016-04). Z tej daty aplikacja liczy lata do\u015bwiadczenia automatycznie \u2014 z ka\u017cd\u0105 rocznic\u0105 sama zwi\u0119ksza sta\u017c."
+    },
     "years_experience": {
-      "type": "number"
+      "type": "number",
+      "description": "Lata do\u015bwiadczenia \u2014 warto\u015b\u0107 zapasowa, u\u017cywana tylko gdy nie ma daty rozpocz\u0119cia (career_start)."
     },
     "portfolio_images": {
       "type": "array",

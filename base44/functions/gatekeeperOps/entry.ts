@@ -35,7 +35,7 @@ const ENTITIES = {
   Artist: {
     ops: { read: true, create: true, update: true, delete: true },
     required: ['name'],
-    fields: ['name', 'slug', 'bio', 'specialty', 'photo_url', 'instagram', 'years_experience', 'portfolio_images', 'is_active', 'is_visible', 'bookable_online', 'artist_cut_percent', 'order', 'gcal_calendar_id'],
+    fields: ['name', 'slug', 'bio', 'specialty', 'photo_url', 'instagram', 'career_start', 'years_experience', 'portfolio_images', 'is_active', 'is_visible', 'bookable_online', 'artist_cut_percent', 'order', 'gcal_calendar_id'],
     filter: ['name', 'slug', 'is_active', 'is_visible', 'bookable_online'],
     sensitive: ['is_active', 'is_visible', 'bookable_online', 'gcal_calendar_id'],
   },
@@ -65,7 +65,7 @@ const ENTITIES = {
   SiteSettings: {
     ops: NO_DELETE,
     required: ['key'],
-    fields: ['key', 'hero_video_url', 'hero_tagline', 'hero_subtext', 'about_heading', 'about_highlight_word', 'about_paragraph_1', 'about_paragraph_2', 'about_image_url', 'about_stats_number', 'about_stats_text', 'contact_email', 'contact_address_street', 'contact_address_city', 'contact_phone', 'contact_hours', 'contact_instagram', 'contact_instagram_url', 'contact_facebook', 'contact_facebook_url', 'contact_youtube', 'contact_youtube_url', 'contact_tiktok', 'contact_tiktok_url', 'contact_google_maps_url', 'site_logo_url', 'app_icon_url', 'app_description', 'theme_mode', 'primary_color', 'font_package', 'corner_radius', 'border_thickness', 'image_border_style'],
+    fields: ['key', 'hero_video_url', 'hero_tagline', 'hero_subtext', 'about_heading', 'about_highlight_word', 'about_paragraph_1', 'about_paragraph_2', 'about_image_url', 'about_stats_number', 'about_stats_text', 'studio_start', 'contact_email', 'contact_address_street', 'contact_address_city', 'contact_phone', 'contact_hours', 'contact_instagram', 'contact_instagram_url', 'contact_facebook', 'contact_facebook_url', 'contact_youtube', 'contact_youtube_url', 'contact_tiktok', 'contact_tiktok_url', 'contact_google_maps_url', 'site_logo_url', 'app_icon_url', 'app_description', 'theme_mode', 'primary_color', 'font_package', 'corner_radius', 'border_thickness', 'image_border_style'],
     filter: ['key'],
     sensitive: ['theme_mode', 'primary_color', 'font_package'],
   },

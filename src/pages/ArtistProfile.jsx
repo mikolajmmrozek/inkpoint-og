@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import PageLayout from '../components/layout/PageLayout';
 import Lightbox from '../components/ui/Lightbox';
 import { ZoomIn, Instagram } from 'lucide-react';
+import { experienceLabel } from '@/lib/tenure';
 
 const MOCK = {
   name: 'Aleksandra Wiśniewska',
@@ -96,13 +97,13 @@ export default function ArtistProfile() {
                 {artist?.bio || MOCK.bio}
               </p>
 
-              {artist?.years_experience && (
+              {experienceLabel(artist?.career_start, artist?.years_experience) && (
                 <div className="mb-6">
                   <p style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', color: 'var(--brand)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '4px' }}>
                     DOŚWIADCZENIE
                   </p>
                   <p style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: 400, color: 'hsl(var(--foreground))' }}>
-                    {artist.years_experience} {artist.years_experience === 1 ? 'rok' : [2,3,4].includes(artist.years_experience) ? 'lata' : 'lat'}
+                    {experienceLabel(artist?.career_start, artist?.years_experience)}
                   </p>
                 </div>
               )}

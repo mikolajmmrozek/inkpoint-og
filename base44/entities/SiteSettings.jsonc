@@ -67,10 +67,15 @@
       "type": "string"
     },
     "about_stats_number": {
-      "type": "string"
+      "type": "string",
+      "description": "Liczba w bad\u017cu sekcji o studiu \u2014 u\u017cywana tylko wtedy, gdy nie ma daty rozpocz\u0119cia studia (studio_start)."
     },
     "about_stats_text": {
       "type": "string"
+    },
+    "studio_start": {
+      "type": "string",
+      "description": "Miesi\u0105c i rok rozpocz\u0119cia dzia\u0142alno\u015bci studia w formacie YYYY-MM (np. 2019-05). Z tej daty aplikacja liczy sta\u017c studia automatycznie \u2014 z ka\u017cd\u0105 rocznic\u0105 sama zwi\u0119ksza liczb\u0119 lat."
     },
     "contact_email": {
       "type": "string"
