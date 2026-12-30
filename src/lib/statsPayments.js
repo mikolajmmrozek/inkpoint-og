@@ -2,7 +2,7 @@ import { sessionAmount } from '@/lib/settlement';
 
 export const PAYMENT_METHODS = ['cash', 'card', 'voucher'];
 export const PAYMENT_COLORS = { cash: '#16a34a', card: '#2563eb', voucher: '#f59e0b' };
-export const PAYMENT_LABELS = { cash: 'Gotówka', card: 'Karta', voucher: 'Voucher' };
+export const PAYMENT_LABELS = { cash: 'Gotówka', card: 'Karta', voucher: 'Voucher', voucherSales: 'Vouchery sprzedane' };
 
 // Kwota danej metody płatności w sesji. Starsze sesje bez podziału liczymy jako gotówkę.
 export const sumMethod = (b, method) => {

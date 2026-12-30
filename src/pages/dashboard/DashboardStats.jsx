@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useTheme } from './Dashboard';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
+import { BarChart, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
 import { TrendingUp, Users, Calendar, DollarSign, BarChart2, Wallet, ChevronLeft, ChevronRight, Scissors, ShoppingBag, CalendarDays } from 'lucide-react';
 import { format, addDays, addWeeks, startOfWeek } from 'date-fns';
 import { pl } from 'date-fns/locale';
@@ -30,6 +30,7 @@ export default function DashboardStats() {
   const [bookings, setBookings] = useState([]);
   const [artists, setArtists] = useState([]);
   const [shopOrders, setShopOrders] = useState([]);
+  const [vouchers, setVouchers] = useState([]);
   const [events, setEvents] = useState([]);
   const [eventSessions, setEventSessions] = useState([]);
   const [eventBookings, setEventBookings] = useState([]);
@@ -52,6 +53,7 @@ export default function DashboardStats() {
       setArtists(a.filter(x => x.is_visible !== false));
     });
     base44.entities.ShopOrder.list('-created_date', 300).then(setShopOrders).catch(() => setShopOrders([]));
+    base44.entities.Promotion.filter({ type: 'voucher' }, '-created_date', 500).then(setVouchers).catch(() => setVouchers([]));
     base44.entities.Event.list('order', 200).then(setEvents).catch(() => setEvents([]));
     base44.entities.EventSession.list('date', 500).then(setEventSessions).catch(() => setEventSessions([]));
     base44.entities.EventBooking.list('-created_date', 1000).then(setEventBookings).catch(() => setEventBookings([]));
@@ -188,9 +190,13 @@ export default function DashboardStats() {
       const cash = mb.reduce((s, b) => s + sumMethod(b, 'cash'), 0);
       const card = mb.reduce((s, b) => s + sumMethod(b, 'card'), 0);
       const voucher = mb.reduce((s, b) => s + sumMethod(b, 'voucher'), 0);
-      return { name, revenue: cash + card + voucher, cash, card, voucher, sessions: mb.length };
+      // Sprzedane vouchery w miesiącu — wpływ gotówki, osobny strumień (przerywana linia).
+      const voucherSales = vouchers
+        .filter(v => v.created_date && String(v.created_date).startsWith(String(selectedYear)) && new Date(v.created_date).getMonth() === mi)
+        .reduce((s, v) => s + Number(v.original_value ?? v.value ?? 0), 0);
+      return { name, revenue: cash + card + voucher, cash, card, voucher, voucherSales, sessions: mb.length };
     });
-  }, [filtered]);
+  }, [filtered, vouchers, selectedYear]);
 
   // Payment method stats — daily (today) and monthly (selected month) totals
   const paymentStats = useMemo(() => {
@@ -424,7 +430,7 @@ export default function DashboardStats() {
               PRZYCHÓD MIESIĘCZNY {selectedYear} {selectedArtistId !== 'all' ? `— ${artistMap[selectedArtistId]?.name}` : '— WSZYSCY ARTYŚCI'}
             </p>
             <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={monthlyData} barCategoryGap="30%">
+              <ComposedChart data={monthlyData} barCategoryGap="30%">
                 <XAxis dataKey="name" tick={{ fontFamily: 'var(--font-mono)', fontSize: 9, fill: t.muted }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontFamily: 'var(--font-mono)', fontSize: 9, fill: t.muted }} axisLine={false} tickLine={false} width={60} tickFormatter={v => `${v} PLN`} />
                 <Tooltip
@@ -436,8 +442,12 @@ export default function DashboardStats() {
                 <Bar dataKey="cash" stackId="a" fill={PAYMENT_COLORS.cash} />
                 <Bar dataKey="card" stackId="a" fill={PAYMENT_COLORS.card} />
                 <Bar dataKey="voucher" stackId="a" fill={PAYMENT_COLORS.voucher} />
-              </BarChart>
+                <Line type="monotone" dataKey="voucherSales" stroke={PAYMENT_COLORS.voucher} strokeWidth={2} strokeDasharray="5 4" dot={false} />
+              </ComposedChart>
             </ResponsiveContainer>
+            <p style={{ ...mono, fontSize: '8px', color: t.muted, letterSpacing: '0.08em', marginTop: '10px' }}>
+              PRZERYWANA ŻÓŁTA LINIA — VOUCHERY SPRZEDANE W MIESIĄCU (WPŁYW GOTÓWKI, POZA PRZYCHODEM ROZLICZENIA)
+            </p>
           </div>
 
           {/* Formy płatności */}

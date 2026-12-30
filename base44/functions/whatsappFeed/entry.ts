@@ -46,12 +46,13 @@ async function adminEmails(sr) {
 async function buildMonthlyReport(sr, month) {
   const { start, end } = monthRange(month);
 
-  const [bookings, orders, eventBookings, events, artists] = await Promise.all([
+  const [bookings, orders, eventBookings, events, artists, vouchers] = await Promise.all([
     sr.entities.Booking.filter({ session_date: { $gte: start, $lte: end } }, '-session_date', 500),
     sr.entities.ShopOrder.filter({ created_date: { $gte: `${start}T00:00:00`, $lte: `${end}T23:59:59` } }, '-created_date', 300),
     sr.entities.EventBooking.filter({ session_date: { $gte: start, $lte: end } }, '-created_date', 500),
     sr.entities.Event.list('order', 200),
     sr.entities.Artist.list(),
+    sr.entities.Promotion.filter({ type: 'voucher', created_date: { $gte: `${start}T00:00:00`, $lte: `${end}T23:59:59` } }, '-created_date', 500),
   ]);
 
   const amountOf = (b) => {
@@ -107,6 +108,12 @@ async function buildMonthlyReport(sr, month) {
   const totalRevenue = services + onlineRevenue + sessionProducts + eventsRevenue;
   const totalProfit = (services - payout) + sessionProducts + eventsRevenue;
 
+  // Vouchery: sprzedane w miesiącu to wpływ gotówki, a użyte w sesjach to już
+  // zapłacona wcześniej kwota — nie wliczamy jej drugi raz do przychodu miesiąca.
+  const vouchersUsed = payments.voucher;
+  const vouchersSold = vouchers.reduce((s, v) => s + (Number(v.original_value ?? v.value) || 0), 0);
+  const revenueExVouchers = totalRevenue - vouchersUsed;
+
   const lines = [];
   lines.push(`Podsumowanie — ${monthLabel(month)}`);
   lines.push('');
@@ -147,8 +154,15 @@ async function buildMonthlyReport(sr, month) {
   lines.push(`- Voucher: ${money(payments.voucher)}`);
 
   lines.push('');
+  lines.push('VOUCHERY');
+  lines.push(`- Sprzedane w miesiącu: ${vouchers.length} na ${money(vouchersSold)} (wpływ gotówki)`);
+  lines.push(`- Użyte w sesjach: ${money(vouchersUsed)} (nie wliczone do przychodu)`);
+
+  lines.push('');
   lines.push('RAZEM');
-  lines.push(`- Przychód: ${money(totalRevenue)}`);
+  lines.push(`- Przychód (bez voucherów): ${money(revenueExVouchers)}`);
+  lines.push(`- Vouchery użyte w sesjach: ${money(vouchersUsed)}`);
+  lines.push(`- Vouchery sprzedane: ${money(vouchersSold)}`);
   lines.push(`- Dochód: ${money(totalProfit)}`);
   lines.push('');
   lines.push(`Szczegóły: ${APP_URL}/dashboard/stats`);
@@ -168,6 +182,10 @@ async function buildMonthlyReport(sr, month) {
       participants,
       events_revenue: r2(eventsRevenue),
       total_revenue: r2(totalRevenue),
+      revenue_ex_vouchers: r2(revenueExVouchers),
+      vouchers_used: r2(vouchersUsed),
+      vouchers_sold: r2(vouchersSold),
+      vouchers_sold_count: vouchers.length,
       total_profit: r2(totalProfit),
       artists: artistRows.map((row) => ({ name: row.name, sessions: row.sessions, revenue: r2(row.revenue) })),
     },
