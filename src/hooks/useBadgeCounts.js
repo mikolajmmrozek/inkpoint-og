@@ -25,6 +25,17 @@ export function useBadgeCounts({ role, userEmail }) {
     if (!userEmail) return;
 
     let cancelled = false;
+    let refreshTimer = null;
+
+    // Zmiany w bazie potrafią przychodzić serią — odświeżamy raz, po krótkiej chwili,
+    // żeby nie zalewać bazy dziesiątkami identycznych zapytań.
+    const scheduleLoad = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        if (!cancelled) loadAll();
+      }, 1500);
+    };
 
     const loadAll = async () => {
       const results = {
@@ -183,13 +194,13 @@ export function useBadgeCounts({ role, userEmail }) {
 
       try {
         unsubs.push(
-          base44.entities.HealthForm.subscribe(() => loadAll())
+          base44.entities.HealthForm.subscribe(() => scheduleLoad())
         );
       } catch (e) {}
 
       try {
         unsubs.push(
-          base44.entities.Client.subscribe(() => loadAll())
+          base44.entities.Client.subscribe(() => scheduleLoad())
         );
       } catch (e) {}
 
@@ -206,7 +217,7 @@ export function useBadgeCounts({ role, userEmail }) {
 
       try {
         unsubs.push(
-          base44.entities.ChangeRequest.subscribe(() => loadAll())
+          base44.entities.ChangeRequest.subscribe(() => scheduleLoad())
         );
       } catch (e) {}
     }
@@ -216,6 +227,7 @@ export function useBadgeCounts({ role, userEmail }) {
 
     return () => {
       cancelled = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
       unsubs.forEach((u) => {
         if (typeof u === 'function') u();
       });
